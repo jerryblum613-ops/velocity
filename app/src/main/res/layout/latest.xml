@@ -3,10 +3,10 @@
     android:paddingHorizontal="18dp" android:paddingVertical="12dp" android:orientation="vertical"
     android:gravity="center_vertical" android:background="@drawable/panel">
     <TextView android:id="@+id/widget_header" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:textColor="#9DBDFF" android:textSize="12sp" android:fontFamily="sans-serif-medium"
+        android:textColor="#C2FB39" android:textSize="12sp" android:fontFamily="monospace"
         android:maxLines="1" android:ellipsize="end" />
     <TextView android:id="@+id/latest" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:textColor="#FAFAFC" android:fontFamily="sans-serif-medium" android:letterSpacing="-0.03"
-        android:textSize="23sp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="13sp"
+        android:textColor="#FAFAFC" android:fontFamily="@font/manrope" android:letterSpacing="-0.04"
+        android:textSize="24sp" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="13sp"
         android:autoSizeMaxTextSize="25sp" android:maxLines="1"/>
 </LinearLayout>

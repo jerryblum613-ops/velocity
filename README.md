@@ -1,4 +1,4 @@
-# Velocity
+# Velocity 2.0
 
 Native Kotlin and Jetpack Compose network diagnostics for Android 12+.
 
@@ -7,6 +7,12 @@ Velocity has four tests. **Speed** measures sustained transfer rates and respons
 History saves Speed and Gaming runs. Stability and the Wi-Fi grid are temporary sessions and end when you leave those views. No indoor position is inferred. The grid is a schematic, not a geographically calibrated map.
 
 [Download website](https://velocity-android-speed-test.extraordinarylotus3.chatgpt.site) · [Latest debug APK](https://github.com/jerryblum613-ops/velocity/releases/latest/download/Velocity-debug.apk) · [Release notes and checksums](https://github.com/jerryblum613-ops/velocity/releases) · [Build status](https://github.com/jerryblum613-ops/velocity/actions/workflows/android.yml)
+
+## Visual review
+
+[Browse the full-resolution OLED and Light gallery](https://velocity-android-speed-test.extraordinarylotus3.chatgpt.site/gallery.html). The speed dial uses a logarithmic scale, with the numeric rate displayed in the selected unit. The stability timeline shows one segment per HTTP probe. Missing samples leave gaps in the graph. History supports tapping or dragging on the chart, with accessibility progress actions for changing the selection.
+
+GalleryTest renders 432 × 960 dp at 3× using Android 14 Robolectric. The JVM-only fixtures are labeled as sample data. The test suite also checks compact phones and a tablet. Run the full tests before rendering the download site. If captures have been cleared, add `--rerun-tasks` to regenerate them. The screenshot archive is attached to each tagged release. These renders cannot establish device frame rates or real-world network accuracy.
 
 ## Build
 
@@ -41,7 +47,7 @@ Replace the hostname with your own DNS name and choose Settings → Test server 
 
 ## Release
 
-Configure Pages to use GitHub Actions. Update versionCode and versionName together, then push a matching vX.Y.Z tag. The Android workflow tests, runs lint, verifies the debug APK, creates a release with SHA-256 and JSON metadata, and deploys the generated site. Set the Pages environment to permit version tags. To render locally, run `python3 site/build.py Velocity-debug.apk v1.1.0 jerryblum613-ops/velocity` from the root with the verified APK. Output is under build/site.
+Configure Pages to use GitHub Actions. Update versionCode and versionName together, then push a matching vX.Y.Z tag. The Android workflow tests, runs lint, verifies the debug APK, creates a release with SHA-256 and JSON metadata, and deploys the generated site. Set the Pages environment to permit version tags. To render locally, run `python3 site/build.py Velocity-debug.apk v2.0.0 jerryblum613-ops/velocity` from the root with the verified APK. Output is under build/site.
 
 ## Privacy
 

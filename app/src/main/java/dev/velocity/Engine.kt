@@ -11,7 +11,7 @@ import kotlin.math.*
 
 const val EDGE = "https://speed.cloudflare.com"
 data class Live(val phase:String="Ready", val rate:Double?=null, val trace:List<Double> = emptyList(),
-                val progress:Float=0f, val down:Double?=null, val ping:Double?=null, val bytes:Long=0)
+                val progress:Float=0f, val down:Double?=null, val ping:Double?=null, val bytes:Long=0, val timing:List<Double> = emptyList(), val idleTiming:List<Double> = emptyList())
 data class Transfer(val rate:Double, val samples:List<Double>, val loaded:Double?)
 data class Result(val down:Transfer, val up:Transfer, val idle:List<Double>, val bytes:Long,
                   val seconds:Double, val server:String, val network:String, val cell:Boolean,
@@ -85,23 +85,24 @@ class Engine(private val server:String, private val low:Boolean, private val con
             emit(Live("Connecting"))
             probe()
             val rounds=if(gaming) 24 else 8
-            val idle=List(rounds) { i ->
+            val idle=mutableListOf<Double>()
+            repeat(rounds) { i ->
                 val ms=probe()
-                emit(Live("Idle latency",progress=(i+1)*.16f/rounds,ping=ms))
+                idle.add(ms)
+                emit(Live("Idle latency",progress=(i+1)*.16f/rounds,ping=ms,timing=idle.toList(),idleTiming=idle.toList()))
                 delay(if(gaming) 125 else 90)
-                ms
             }
             val ping=median(idle)!!
-            val down=transfer(false,ping,null)
-            val up=transfer(true,ping,down.rate)
+            val down=transfer(false,ping,null,idle)
+            val up=transfer(true,ping,down.rate,idle)
             checkLink()
             Result(down,up,idle,total.get(),(System.nanoTime()-start)/1e9,server,network,cell)
         } finally { stop() }
     }
-    private suspend fun transfer(upload:Boolean,ping:Double,down:Double?):Transfer=coroutineScope {
+    private suspend fun transfer(upload:Boolean,ping:Double,down:Double?,idle:List<Double>):Transfer=coroutineScope {
         val count=AtomicLong()
         val trace=mutableListOf<Double>()
-        val probes=mutableListOf<Double>()
+        val probes=java.util.concurrent.CopyOnWriteArrayList<Double>()
         val start=System.nanoTime()
         val cap=if(low) 6_000_000 else 96_000_000
         val streams=if(low) 2 else 4
@@ -145,7 +146,7 @@ class Engine(private val server:String, private val low:Boolean, private val con
             last=now
             val fraction=max(bytes.toFloat()/cap,(now-start)/6e9f).coerceAtMost(1f)
             emit(Live(if(upload) "Uploading" else "Downloading",mbps(bytes,now-start),
-                trace.toList(),(if(upload) .58f else .16f)+.42f*fraction,down,ping,total.get()))
+                trace.toList(),(if(upload) .58f else .16f)+.42f*fraction,down,ping,total.get(),idle+probes,idle))
         } while(workers.any { it.isActive })
         val end=workers.awaitAll().max()
         monitor.cancelAndJoin()

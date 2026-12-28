@@ -42,23 +42,28 @@ suspend fun lookup():Double?=withTimeoutOrNull(5000L) {
         message=if(it.values.all { granted -> granted }) "Updating details…" else "Restricted fields remain hidden. Testing still works."
     }
     val wifi=link.kind=="Wi-Fi"
-    Heading(link.name)
+    Identity(link)
     if(!link.validated) Note("Android hasn’t confirmed internet access. Check the connection or sign in to the network.")
     if(wifi || link.kind=="Cellular") {
-        Line(link.quality(),link.dbm?.let { "$it dBm" } ?: "Unavailable")
+        if(wifi) PairStats("Standard",link.info["Standard"]?:"—","Link rate",link.info["Link"]?:"—")
+        else PairStats("Operator",link.info["Operator"]?:"—","Radio",link.info["Radio"]?:"—")
+        if(link.dbm==null)Note("Signal unavailable")
         if(signals.isNotEmpty()) {
             Graph(signals,"Signal in dBm")
             Note("Range ${signals.min().toInt()} to ${signals.max().toInt()} dBm • closer to zero is stronger")
         }
         if(link.quality()=="Weak") Note(if(wifi)"Move closer to your access point and compare rooms." else "Compare reception near a window or outside.")
 
+        Fold("Permission access") {
         Note(if(wifi)"Android may require precise location and Location services for the Wi-Fi name and cached channel width."
             else "Optional phone access can reveal radio type. Dual SIM and 5G non-standalone displays can differ.")
         TextButton({ request.launch(if(wifi) arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION)
             else arrayOf(Manifest.permission.READ_PHONE_STATE)) }) { Text(if(wifi)"Allow Wi-Fi details" else "Allow radio details") }
         if(message.isNotEmpty()) Note(message)
+        }
     }
     if(changes.size>1) Line("Recent paths",changes.joinToString(" → "))
+    if(link.kind!="Offline") PairStats("VPN",link.info["VPN"]?:"—","Path",link.kind)
     Fold("Connection details") {
         link.info.forEach { (k,v)->Line(k,v) }
         if(wifi) Note("Link rates describe the local radio. ISP identity is unavailable without an external lookup.")

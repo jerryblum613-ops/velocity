@@ -53,8 +53,7 @@ fun Result.advice()=buildList {
     })
     Note("Estimates for this test path. Actual services, devices and competing traffic can change performance.")
     if(showTiming) {
-    Line("Idle latency",r.ping.ms())
-    Line("Jitter",r.jitter.ms())
+    PairStats("Idle latency",r.ping.ms(),"Jitter",r.jitter.ms())
     }
     Fold("Latency under load") {
     Line("Stability estimate",when { r.jitter<10->"Steady idle timing";r.jitter<25->"Variable timing";else->"High variation" })
@@ -82,7 +81,8 @@ fun Result.advice()=buildList {
         Note("Idle HTTP round trips in ms • "+r.idle.joinToString { it.f() })
         Note("Jitter is the mean absolute change between consecutive probes. Bufferbloat uses the largest available loaded median minus idle. Rates include request time. Upload samples count completed requests, so peaks can be bursty. Short tests may miss loaded probes. Protocol overhead is excluded from payload.")
     }
-    FilledTonalButton({share(c,r)},Modifier.fillMaxWidth()) { Text("Share result card") }
+    Rule()
+    TextButton({share(c,r)},Modifier.fillMaxWidth()) { Mark(19,tint,20);Text("  Share result card",fontFamily=Display,fontSize=17.sp) }
 }
 @Composable fun Calculator(measured:Double?) {
 

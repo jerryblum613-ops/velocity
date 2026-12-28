@@ -13,6 +13,13 @@ import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.platform.*
+import androidx.compose.animation.*
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import java.util.Locale
 import kotlin.math.*
 
@@ -27,128 +34,127 @@ fun Double?.ms()=this?.let { it.f()+" ms" } ?: "Unavailable"
 fun Double?.speed(unit:String)=this?.let { (it/when(unit){"MB/s"->8.0;"Gbps"->1000.0;else->1.0})
     .let { n->if(unit=="Gbps") "%.3f".format(Locale.US,n) else n.f() } } ?: "—"
 
+val Lime=Color(0xffc2fb39)
+val Carbon=Color(0xff10120d)
+val Paper=Color(0xfff7f6ef)
+val MotionOff=compositionLocalOf { false }
+val Night=compositionLocalOf { true }
+val hair @Composable get()=ink.copy(alpha=.135f)
+val surface @Composable get()=MaterialTheme.colorScheme.background
+val mono=FontFamily.Monospace
+@Composable fun palette(theme:String):ColorScheme {
+    if(theme=="Dynamic") return if(isSystemInDarkTheme()) dynamicDarkColorScheme(LocalContext.current)
+        else dynamicLightColorScheme(LocalContext.current)
+    val dark=theme=="OLED"
+    val accent=if(dark)Lime else Color(0xff466800)
+    val fill=if(dark)Color(0xff252f13) else Color(0xffdfecbd)
+    val text=if(dark) Color(0xfff6f7f0) else Carbon
+    val bg=if(dark) Color.Black else Paper
+    val tile=if(dark) Color(0xff181a19) else Color(0xffe9e9e0)
+    return (if(dark) darkColorScheme() else lightColorScheme()).copy(
+        primary=accent,onPrimary=bg,secondary=accent,onSecondary=bg,primaryContainer=fill,
+        onPrimaryContainer=accent,secondaryContainer=fill,onSecondaryContainer=accent,
+        background=bg,surface=bg,onBackground=text,onSurface=text,surfaceContainer=tile,
+        surfaceContainerHighest=tile,surfaceVariant=tile,outline=text.copy(.52f),
+        onSurfaceVariant=if(dark) Color(0xffa4a9a1) else Color(0xff585e53))
+}
+
+@Composable fun Tech(label:String,color:Color=muted,size:Int=12) {
+    Text(label,fontFamily=mono,fontSize=size.sp,lineHeight=(size+5).sp,letterSpacing=.5.sp,color=color)
+}
 @Composable fun Heading(label:String) {
-    Text(label,Modifier.padding(top=18.dp,bottom=8.dp),fontFamily=Display,fontSize=20.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.5).sp)
+    Text(label,Modifier.padding(top=20.dp,bottom=10.dp),fontFamily=Display,fontSize=23.sp,
+        lineHeight=28.sp,letterSpacing=(-.9).sp)
 }
-@Composable fun Note(label:String)=Text(label,color=muted,fontSize=14.sp,lineHeight=21.sp)
+@Composable fun Note(label:String)=Text(label,color=muted,fontSize=15.sp,lineHeight=21.sp)
+@Composable fun Space(n:Int=16)=Spacer(Modifier.height(n.dp))
+@Composable fun Rule()=HorizontalDivider(color=hair)
 @Composable fun Line(key:String,value:String) {
-    Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-        Text(key,Modifier.weight(1f),color=muted)
-        Text(value,Modifier.weight(1.35f),fontWeight=FontWeight.Medium,textAlign=androidx.compose.ui.text.style.TextAlign.End)
+    Row(Modifier.fillMaxWidth().padding(vertical=9.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+        Text(key,Modifier.weight(1f),color=muted,fontSize=15.sp)
+        Text(value,Modifier.weight(1.4f),fontFamily=mono,fontSize=14.sp,lineHeight=20.sp,textAlign=TextAlign.End)
     }
 }
+@Composable fun pulse():()->Unit {
+    val h=LocalHapticFeedback.current
+    val off=MotionOff.current
+    return { if(!off)h.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+}
+@Composable fun easing(target:Float,label:String):State<Float> =
+    animateFloatAsState(target,if(MotionOff.current)snap() else spring(.85f,220f),label=label)
+
 @Composable fun Chips(values:List<String>,selected:String,onSelect:(String)->Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-        values.forEach { FilterChip(it==selected,{onSelect(it)},{Text(it)},shape=CircleShape,
-            colors=FilterChipDefaults.filterChipColors(selectedContainerColor=tint.copy(alpha=.13f),selectedLabelColor=tint)) }
+    val tap=pulse()
+    val off=MotionOff.current
+    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+        values.forEach { label->
+            val active=selected==label
+            val fill by animateColorAsState(if(active)ink else panel,if(off)snap() else tween(150),label="choice")
+            Box(Modifier.heightIn(min=48.dp).clip(RoundedCornerShape(10.dp)).background(fill)
+                .selectable(active,role=Role.RadioButton){tap();onSelect(label)}
+                .padding(horizontal=13.dp,vertical=10.dp),contentAlignment=Alignment.Center) {
+                Text(label,fontFamily=Display,color=if(active)surface else ink,fontSize=14.sp)
+            }
+        }
     }
 }
+@Composable fun Mark(id:Int,color:Color=ink,side:Int=25) {
+    Canvas(Modifier.size(side.dp)) {
+        val s=size.width/24
+        fun p(x:Number,y:Number)=Offset(x.toFloat()*s,y.toFloat()*s)
+        fun line(a:Number,b:Number,c:Number,d:Number,w:Float=1.85f)=
+            drawLine(color,p(a,b),p(c,d),s*w,StrokeCap.Round)
+        fun ring(x:Int,y:Int,r:Float)=drawCircle(color,r*s,p(x,y),style=Stroke(1.8f*s))
+        fun arc(r:Float,start:Float,sweep:Float,y:Int=12)=drawArc(color,start,sweep,false,p(12-r,y-r),
+            Size(2*r*s,2*r*s),style=Stroke(1.9f*s,cap=StrokeCap.Round))
+        fun poly(vararg coords:Int) {
+            val path=Path()
+            path.moveTo(coords[0]*s,coords[1]*s)
+            for(i in 2 until coords.size step 2) path.lineTo(coords[i]*s,coords[i+1]*s)
+            path.close();drawPath(path,color)
+        }
+        when(id) {
+            0->{arc(9.7f,145f,250f,14);line(12,14,17,9);drawCircle(color,s*2,p(12,14));line(8,20,16,20)}
+            1->{ring(12,5,2.8f);ring(5,18,2.8f);ring(19,18,2.8f);line(10,8,6,15);line(14,8,18,15);line(8,18,16,18)}
+            2->{arc(9.3f,199f,314f);line(2,4,3,10);line(3,10,8,8);line(12,7,12,12);line(12,12,16,14)}
+            3->{repeat(3){val y=5+it*7;val x=if(it==1)16 else 8
+                line(2,y,x-3,y);line(x+3,y,22,y);ring(x,y,2.4f)}}
+            4->{poly(0,4,6,4,10,13,15,4,19,4,9,22);poly(21,4,24,4,14,22,11,22)}
+            5->{line(1,12,6,12);line(6,12,9,4);line(9,4,14,20);line(14,20,17,12);line(17,12,23,12)}
+            6->{line(3,18,3,9);line(9,21,9,3);line(15,16,15,8);line(21,19,21,6)}
+            7->{arc(13f,222f,96f,19);arc(8f,222f,96f,19);drawCircle(color,2*s,p(12,19))}
+            8,9->{val a=if(id==8)1 else -1;line(12,12-8*a,12,12+8*a)
+                line(5,12+a,12,12+8*a);line(19,12+a,12,12+8*a)}
+            10->{line(3,12,21,12,2.2f);line(14,5,21,12,2.2f);line(14,19,21,12,2.2f)}
+            11->drawRoundRect(color,p(5,5),Size(s*14,s*14),CornerRadius(s*2))
+            12->{ring(12,12,9.5f);arc(9.5f,270f,180f);drawOval(color,p(8,2.5),Size(8*s,19*s),style=Stroke(s*1.4f));line(3,12,21,12)}
+            13->{drawRoundRect(color,p(6,2),Size(12*s,20*s),CornerRadius(3*s),Stroke(1.8f*s));line(11,19,13,19)}
+            14->{line(4,13,10,19,2.4f);line(10,19,21,5,2.4f)}
+            15->{ring(12,12,9f);drawArc(color,90f,180f,true,p(3,3),Size(18*s,18*s))}
+            16->{drawRoundRect(color,p(5,10),Size(14*s,11*s),CornerRadius(2*s),Stroke(2*s));arc(5f,180f,180f,10);line(12,14,12,16)}
+            17->{line(5,8,12,15);line(12,15,19,8)}
+            18->{repeat(4){line(4+it*5,20,4+it*5,17-it*5,2.7f)}}
+            19->{line(5,14,5,21);line(5,21,19,21);line(19,21,19,14);line(12,3,12,15);line(7,8,12,3);line(12,3,17,8)}
+        }
+    }
+}
+
 @Composable fun Readings(d:Double?,u:Double?) {
     val unit=LocalUnits.current
-    Row(Modifier.fillMaxWidth().padding(vertical=16.dp),
-        verticalAlignment=Alignment.CenterVertically) {
-        listOf(d,u).forEachIndexed { i,v ->
-            if(i==1) VerticalDivider(Modifier.height(46.dp),color=muted.copy(.2f))
+    Row(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
+        listOf(d,u).forEachIndexed { i,v->
+            if(i==1) VerticalDivider(Modifier.height(54.dp),color=hair)
             Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) {
-                Text(if(i==0) "↓  Download" else "↑  Upload",color=tint,fontSize=14.sp,fontWeight=FontWeight.Medium)
-                Text(v.speed(unit),fontFamily=Display,fontSize=31.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-1).sp)
-                Note(unit)
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    Mark(i+8,if(i==0)tint else ink,18)
+                    Tech(if(i==0)"DOWNLOAD" else "UPLOAD")
+                }
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    val number=v.speed(unit)
+                    Text(number,fontFamily=Display,fontSize=if(number.length>5)24.sp else 33.sp,letterSpacing=(-1.3).sp)
+                    Tech(" $unit",size=11)
+                }
             }
-        }
-    }
-}
-@Composable fun Graph(data:List<Double>,label:String,color:Color=tint,selected:Int=-1) {
-    val grid=muted.copy(.18f)
-    Canvas(Modifier.fillMaxWidth().height(104.dp).padding(vertical=10.dp).semantics {
-        contentDescription=label+if(data.isEmpty()) ", no samples" else ", range ${data.min().f()} to ${data.max().f()}"
-    }) {
-        val w=size.width
-        val h=size.height
-        repeat(4) { drawLine(grid,Offset(0f,h*it/3),Offset(w,h*it/3)) }
-        if(data.isEmpty()) return@Canvas
-        val min=min(0.0,data.min()-3)
-        val range=max(.001,data.max()-min)
-        fun point(i:Int)=Offset(i*w/max(1,data.lastIndex),h*(1-((data[i]-min)/range).toFloat()*.92f))
-        val path=Path()
-        data.indices.forEach { i ->
-            val p=point(i)
-            if(i==0) path.moveTo(p.x,p.y) else path.lineTo(p.x,p.y)
-        }
-        drawPath(path,color,style=Stroke(2.dp.toPx(),join=StrokeJoin.Round))
-        path.lineTo(point(data.lastIndex).x,h);path.lineTo(0f,h);path.close()
-        drawPath(path,Brush.verticalGradient(listOf(color.copy(.10f),Color.Transparent)))
-        drawCircle(color,4.dp.toPx(),point(if(selected in data.indices) selected else data.lastIndex))
-    }
-}
-@Composable fun Gauge(live:Live,reduced:Boolean) {
-    val unit=LocalUnits.current
-    val target=(ln(1+(live.rate?:0.0))/ln(2501.0)).toFloat().coerceIn(0f,1f)
-    val sweep by animateFloatAsState(target,if(reduced) snap() else spring(.85f,130f),label="dial")
-    val base=muted
-    val primary=tint
-    val labels=remember(unit) { listOf(1,10,50,250,1000).map { rate ->
-        val n=when(unit) {
-            "Gbps"->(rate/1000.0).toString()
-            "MB/s"->(rate/8.0).toString().removeSuffix(".0")
-            else->rate.toString()
-        }
-        (ln(1.0+rate)/ln(2501.0)).toFloat() to n
-    } }
-    val paint=remember(base) { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        color=base.toArgb()
-        textAlign=android.graphics.Paint.Align.CENTER
-    } }
-    Box(Modifier.fillMaxWidth().wrapContentWidth().widthIn(max=352.dp).fillMaxWidth().aspectRatio(1.16f),
-        contentAlignment=Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w=size.width
-            val c=Offset(w*.5f,w*.485f)
-            fun pos(t:Float,r:Float):Offset {
-                val a=(137+266*t)*PI/180
-                return c+Offset(cos(a).toFloat(),sin(a).toFloat())*w*r
-            }
-
-            val r=w*.414f
-            fun arc(col:Color,width:Float,amount:Float) {
-                drawArc(col,137f,amount*266,false,c-Offset(r,r),Size(2*r,2*r),style=Stroke(width,cap=StrokeCap.Round))
-            }
-            arc(base.copy(.13f),w*.013f,1f)
-            repeat(101) { i->
-                val t=i/100f
-                val major=i%10==0
-                drawLine(if(t<=sweep) primary else base.copy(if(major) .8f else .34f),
-                    pos(t,.45f),pos(t,if(major) .48f else .464f),if(major) 2.dp.toPx() else 1.dp.toPx())
-            }
-            paint.textSize=w*.033f
-            labels.forEach { (t,label) ->
-                val pt=pos(t,.342f)
-                drawContext.canvas.nativeCanvas.drawText(label,pt.x,pt.y+paint.textSize*.35f,paint)
-            }
-            val length=if(live.rate==null) .006f else sweep.coerceAtLeast(.002f)
-            arc(primary,w*.013f,length)
-            drawCircle(primary,w*.019f,pos(length,.414f))
-        }
-        Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.padding(top=22.dp)) {
-            Text(live.phase.takeIf { it.length<18 } ?: "Paused",color=primary,fontWeight=FontWeight.Medium)
-            val number=if(live.phase=="Ready") "0" else live.rate.speed(unit)
-            Text(number,fontFamily=Display,fontSize=(when { number.length>5 -> 37;number.length>=4 -> 49;else->72 }).sp,fontWeight=FontWeight.SemiBold,
-                letterSpacing=(-2).sp,maxLines=1)
-            Note(unit)
-        }
-    }
-}
-
-@Composable fun Mark(index:Int,color:Color) {
-    Canvas(Modifier.size(25.dp)) {
-        val s=size.width/24
-        fun p(x:Int,y:Int)=Offset(x*s,y*s)
-        fun line(a:Int,b:Int,c:Int,d:Int)=drawLine(color,p(a,b),p(c,d),1.9f*s,StrokeCap.Round)
-        when(index) {
-            0->{drawArc(color,140f,260f,false,p(2,3),Size(s*20,s*20),style=Stroke(2*s,cap=StrokeCap.Round));line(12,13,17,8);drawCircle(color,2*s,p(12,13))}
-            1->repeat(4){line(4+it*5,19,4+it*5,16-it*4)}
-            2->{drawCircle(color,s*9,style=Stroke(1.9f*s));line(12,7,12,12);line(12,12,16,14)}
-            3->repeat(3){line(3,5+it*7,21,5+it*7);drawCircle(color,3*s,p(if(it==1)16 else 8,5+it*7))}
-            else->{val path=Path();path.moveTo(0f,3*s);path.lineTo(7*s,3*s);path.lineTo(11*s,13*s);path.lineTo(17*s,3*s);path.lineTo(24*s,3*s);path.lineTo(11*s,23*s);path.close();drawPath(path,color)}
         }
     }
 }

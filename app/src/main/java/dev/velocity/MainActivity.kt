@@ -16,6 +16,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.*
 
 import android.os.Bundle
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.selection.selectable
 import androidx.activity.*
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -57,12 +63,7 @@ class MainActivity:ComponentActivity() {
             .putBoolean("monitor",monitor).apply()
     }
     val dark=theme=="OLED" || (theme=="Dynamic" && isSystemInDarkTheme())
-    val colors=when(theme) {
-        "Dynamic"->if(dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        "Light"->lightColorScheme(primary=Color(0xff0059cb),secondary=Color(0xff0059cb),secondaryContainer=Color(0xffdeebff),onSecondaryContainer=Color(0xff00387b),background=Color(0xfffafafa),surfaceContainer=Color(0xffeeeeef))
-        else->darkColorScheme(primary=Color(0xff77aaff),secondary=Color(0xff77aaff),secondaryContainer=Color(0xff122341),onSecondaryContainer=Color(0xff9ac2ff),background=Color.Black,surface=Color.Black,
-            surfaceContainer=Color(0xff161719),onSurface=Color(0xfff4f8ff),onSurfaceVariant=Color(0xffa6a7ab))
-    }
+    val colors=palette(theme)
     SideEffect {
         val window=(context as? android.app.Activity)?.window
         if(window!=null) androidx.core.view.WindowCompat.getInsetsController(window,window.decorView).apply {
@@ -96,29 +97,19 @@ class MainActivity:ComponentActivity() {
         }
     }
     LaunchedEffect(result) { if(result!=null && !reduced) haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
-    val tabs=listOf("Test","Network","History","Settings")
+
     BackHandler(tab!=0) { tab=0 }
     val scrolls=List(4) { rememberScrollState() }
 
     MaterialTheme(colorScheme=colors) {
-        CompositionLocalProvider(LocalUnits provides unit) {
-            Scaffold(bottomBar={
-                NavigationBar(containerColor=colors.background) {
-                    tabs.forEachIndexed { i,title ->
-                        NavigationBarItem(tab==i,{ tab=i },{Mark(i,if(tab==i)tint else muted)},
-                            label={Text(title,fontSize=12.sp)},colors=NavigationBarItemDefaults.colors(indicatorColor=Color.Transparent))
-                    }
-                }
-            }) { insets ->
-                Column(Modifier.padding(insets).fillMaxSize().wrapContentWidth().widthIn(max=800.dp)
+        CompositionLocalProvider(LocalUnits provides unit,MotionOff provides reduced,Night provides dark) {
+            Scaffold(bottomBar={ Dock(tab){tab=it} }) { insets ->
+                val enter=remember(tab,mode){Animatable(if(reduced)1f else 0f)}
+                LaunchedEffect(enter){enter.animateTo(1f,tween(170))}
+                Column(Modifier.padding(insets).fillMaxSize().wrapContentWidth().widthIn(max=850.dp)
                     .fillMaxWidth().verticalScroll(scrolls[tab]).padding(horizontal=20.dp).padding(bottom=24.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(vertical=16.dp),verticalAlignment=Alignment.CenterVertically) {
-                        if(tab==0) Mark(4,ink)
-                        if(tab==0) Spacer(Modifier.width(9.dp))
-                        Text(if(tab==0)"Velocity" else tabs[tab],fontFamily=Display,fontSize=28.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1).sp)
-                        Spacer(Modifier.weight(1f))
-                        Text(link.kind,color=muted,fontSize=14.sp)
-                    }
+                    Masthead(tab,link)
+                    Column(Modifier.graphicsLayer { alpha=enter.value;translationY=(1-enter.value)*10.dp.toPx() }) {
                     when(tab) {
                         0->{
                             ModeBar(mode,running) {
@@ -132,17 +123,17 @@ class MainActivity:ComponentActivity() {
                             }
                         }
                         1->NetworkPage(link,signals,changes)
-                        2->History(history)
+                        2->History(history) {mode="Speed";tab=0}
                         3->{
                             Heading("Appearance")
-                            Chips(listOf("OLED","Light","Dynamic"),theme){theme=it}
-                            Heading("Speed units")
+                            Appearance(theme){theme=it}
+                            Section(0,"Speed units")
                             Chips(listOf("Mbps","MB/s","Gbps"),unit){unit=it}
                             Toggle("Reduce motion & haptics",reduced){reduced=it}
                             Toggle("Low data • 12 MB payload",low){low=it}
                             Toggle("Monitor signal while open",monitor){monitor=it}
                             Server(server){server=it}
-                            Heading("Privacy")
+                            Section(16,"Privacy")
                             Toggle("Save results on this device",save){save=it}
                             Note("History includes visible network names. Exports include these names. Shared images omit them. Tests send random data to the selected server, which sees your IP address. Cloudflare may collect measurements. No analytics SDK or background monitoring.")
                             var confirm by remember { mutableStateOf(false) }
@@ -152,7 +143,8 @@ class MainActivity:ComponentActivity() {
                                 dismissButton={TextButton({confirm=false}){Text("Cancel")}})
                             Fold("Download time calculator") { Calculator(result?.down?.rate?:history.firstOrNull()?.down?.rate) }
                             Fold("Typeface license") { Note(remember { context.resources.openRawResource(R.raw.manrope_license).bufferedReader().use { it.readText() } }) }
-                            Note("Velocity  1.1.0   /   Android 12+")
+                            Space();Tech("VELOCITY   2.0.0    /    ANDROID 12+")
+                        }
                         }
                     }
                 }
@@ -162,14 +154,14 @@ class MainActivity:ComponentActivity() {
 }
 @Composable fun Toggle(title:String,on:Boolean,change:(Boolean)->Unit) {
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-        Text(title,Modifier.weight(1f))
-        Switch(on,change,Modifier.semantics { contentDescription=title })
+        Text(title,Modifier.weight(1f),fontFamily=Display,fontSize=16.sp)
+        Switch(on,change,Modifier.semantics { contentDescription=title },colors=SwitchDefaults.colors(checkedTrackColor=Lime,checkedThumbColor=Carbon,uncheckedTrackColor=panel,uncheckedBorderColor=muted))
     }
 }
 @Composable fun Server(server:String,select:(String)->Unit) {
     var custom by remember(server) { mutableStateOf(server!=EDGE) }
     var draft by rememberSaveable { mutableStateOf(if(server==EDGE) "" else server) }
-    Heading("Test server")
+    Section(12,"Test server")
     Chips(listOf("Automatic","Custom"),if(custom)"Custom" else "Automatic") {
         custom=it=="Custom"
         if(!custom) select(EDGE)
@@ -179,5 +171,45 @@ class MainActivity:ComponentActivity() {
         OutlinedTextField(draft,{draft=it},label={Text("Authorized HTTPS origin")},singleLine=true)
         val valid=runCatching { endpoint(draft) }.getOrNull()
         TextButton({valid?.let(select)},enabled=valid!=null) { Text("Use compatible server") }
+    }
+}
+
+@Composable fun Section(icon:Int,label:String) {
+    Space(21);Rule();Space(16)
+    Row(verticalAlignment=Alignment.CenterVertically){
+        Mark(icon,tint,21);Spacer(Modifier.width(10.dp))
+        Text(label,fontFamily=Display,fontSize=20.sp,letterSpacing=(-.7).sp)
+    }
+    Space(12)
+}
+@Composable fun Appearance(theme:String,select:(String)->Unit) {
+    val tap=pulse()
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+        listOf("OLED","Light","Dynamic").forEach { name->
+            val active=theme==name
+            val scheme=palette(name)
+            val bg=scheme.background
+            val fg=scheme.onSurface
+            val accent=scheme.primary
+            val style=RoundedCornerShape(14.dp)
+            Column(Modifier.weight(1f).clip(style).background(bg)
+                .border(if(active)2.dp else 1.dp,if(active)tint else hair,style)
+                .selectable(active,role=Role.RadioButton){tap();select(name)}.padding(10.dp)) {
+                Canvas(Modifier.fillMaxWidth().height(61.dp)){
+                    val r=minOf(size.width*.42f,size.height*.65f)
+                    val pos=center+androidx.compose.ui.geometry.Offset(0f,r*.27f)
+                    repeat(27){i->
+                        drawArc(if(i<18)accent else fg.copy(.2f),142f+i*9.6f,7.1f,false,
+                            pos-androidx.compose.ui.geometry.Offset(r,r),androidx.compose.ui.geometry.Size(2*r,2*r),
+                            style=androidx.compose.ui.graphics.drawscope.Stroke(r*.22f))
+                    }
+                    drawCircle(fg,r*.12f,pos)
+                }
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    Text(name,Modifier.weight(1f),fontFamily=Display,fontSize=14.sp,color=fg)
+                    if(active)Mark(14,accent,16)
+                }
+            }
+        }
     }
 }
