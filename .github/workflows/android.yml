@@ -1,0 +1,66 @@
+name: Android
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-35" "build-tools;34.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew testDebugUnitTest lintDebug assembleDebug
+      - name: Prepare verified debug package
+        run: |
+          version=v$(jq -r '.elements[0].versionName' app/build/outputs/apk/debug/output-metadata.json)
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$GITHUB_REF_NAME" = "$version"; fi
+          cp app/build/outputs/apk/debug/app-debug.apk Velocity-debug.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify Velocity-debug.apk
+          python3 site/build.py Velocity-debug.apk "$version" "$GITHUB_REPOSITORY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: velocity
+          path: |
+            Velocity-debug.apk*
+            build/site/release.json
+      - uses: actions/upload-pages-artifact@v3
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          path: build/site
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: velocity
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" Velocity-debug.apk* build/site/release.json --verify-tag --repo "$GITHUB_REPOSITORY" --title "Velocity $GITHUB_REF_NAME • debug" --notes "Android 12+. Debug-signed testing build. A signing change may require uninstalling a previous build. Export history first." --generate-notes
+  pages:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deploy
