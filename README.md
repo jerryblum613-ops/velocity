@@ -6,7 +6,7 @@ Velocity has four tests. **Speed** measures sustained transfer rates and respons
 
 History saves Speed and Gaming runs. Stability and the Wi-Fi grid are temporary sessions and end when you leave those views. No indoor position is inferred. The grid is a schematic, not a geographically calibrated map.
 
-[Latest debug APK](https://github.com/jerryblum613-ops/velocity/releases/latest/download/Velocity-debug.apk) · [Release notes and checksums](https://github.com/jerryblum613-ops/velocity/releases) · [Build status](https://github.com/jerryblum613-ops/velocity/actions/workflows/android.yml)
+[Download website](https://velocity-android-speed-test.extraordinarylotus3.chatgpt.site) · [Latest debug APK](https://github.com/jerryblum613-ops/velocity/releases/latest/download/Velocity-debug.apk) · [Release notes and checksums](https://github.com/jerryblum613-ops/velocity/releases) · [Build status](https://github.com/jerryblum613-ops/velocity/actions/workflows/android.yml)
 
 ## Build
 
