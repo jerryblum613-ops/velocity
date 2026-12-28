@@ -19,6 +19,11 @@ jobs:
           java-version: '17'
       - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;34.0.0"'
       - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: robolectric-14-15-i7
+      - run: bash .github/prepare-sdk.sh
       - run: ./gradlew testDebugUnitTest lintDebug assembleDebug
       - name: Prepare verified debug package
         run: |
