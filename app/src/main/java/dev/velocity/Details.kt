@@ -37,7 +37,7 @@ fun Result.advice()=buildList {
 }
 @Composable fun Details(r:Result) {
     val c=LocalContext.current
-    val unit=Units.current
+    val unit=LocalUnits.current
     var expanded by remember(r.time) { mutableStateOf(false) }
     val good=uses.count { r.reason(it)=="Good fit" }
     Heading("$good of 8 activity targets met")

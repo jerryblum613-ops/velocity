@@ -15,6 +15,7 @@ private fun Context.openApp()=PendingIntent.getActivity(this,0,
     Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
     PendingIntent.FLAG_IMMUTABLE)
 class QuickTest:TileService() {
+    @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated") // API 31–33 lack the PendingIntent overload.
     @Suppress("DEPRECATION")
     override fun onClick() {
         if(Build.VERSION.SDK_INT>=34) startActivityAndCollapse(openApp())

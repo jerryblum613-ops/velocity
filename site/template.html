@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#06090f">
+<title>Velocity — Network speed test for Android</title>
+<meta name="description" content="Measure download speed, upload speed and latency under load. Explore signal quality and keep your network history on Android.">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#ffffff25;--ice:#77e7ff;--grey:#bac5d6}
+body{margin:0;background:#06090f;color:#f7faff;font:17px/1.55 system-ui,sans-serif}
+a{color:inherit;text-underline-offset:5px}
+.wrap{width:min(1180px,89%);margin:auto}
+header,nav,.brand,footer,.button,.label{display:flex;align-items:center}
+header,footer{justify-content:space-between;padding:26px 0;position:relative;z-index:2}
+.brand{gap:10px;font-size:25px;font-weight:720;letter-spacing:-1px;text-decoration:none}
+nav{gap:32px;font-size:15px}
+nav a{text-decoration:none;color:var(--grey)}
+nav a:hover,summary:hover{color:var(--ice)}
+.hero{position:relative;isolation:isolate;overflow:hidden}
+.hero:before{content:"";z-index:-2;position:absolute;inset:0;background:radial-gradient(ellipse 42% 66% at 79% 51%,#165cce 0%,#0b2c64 40%,transparent 87%)}
+#field{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+main{display:grid;grid-template-columns:1.25fr 1fr;align-items:center;gap:30px;padding:58px 0 94px}
+.label,small,code{font:600 12px/1.6 ui-monospace,monospace;letter-spacing:1.6px;color:var(--ice);text-transform:uppercase}
+.label{gap:12px}
+.label:before{content:"";width:26px;height:2px;background:currentColor}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(62px,7.3vw,106px);letter-spacing:-.076em;line-height:.99;font-weight:650;margin:26px 0}
+h1 span{color:var(--ice)}
+p,li{color:var(--grey)}
+main p{max-width:460px;font-size:clamp(18px,1.6vw,21px);letter-spacing:-.02em}
+.button{display:inline-flex;gap:26px;font-size:18px;font-weight:700;color:#04141f;text-decoration:none;background:var(--ice);padding:18px 26px;border-radius:100px;margin:36px 0 14px;transition:background .2s}
+.button:hover{background:white}
+.meta{font-size:14px;color:var(--grey)}
+.phone{width:min(303px,82%);margin:auto;padding:7px;border-radius:43px;background:linear-gradient(130deg,#95b5d6,#152135 28%,#050609 70%,#7a95bd);box-shadow:0 35px 85px #0009,0 0 0 1px #406489;transform:rotate(5deg)}
+.phone img{display:block;width:100%;border-radius:36px}
+section{padding:76px 0;border-top:1px solid var(--line)}
+h2{font-size:clamp(36px,4.7vw,65px);letter-spacing:-.06em;line-height:1.1;margin-bottom:36px}
+h3{font-size:22px;letter-spacing:-.04em;margin:16px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:42px}
+.grid svg{width:100%;height:78px;stroke:var(--ice);fill:none;stroke-width:2}
+.split{display:grid;grid-template-columns:1fr 1.3fr;gap:48px}
+summary{font-size:20px;cursor:pointer;font-weight:600;padding:20px 0;list-style:none}
+summary:after{content:"+";float:right;color:var(--ice)}
+details[open] summary:after{content:"−"}
+details{border-bottom:1px solid var(--line);padding:0 0 6px}
+details p{padding-bottom:16px}
+code{display:block;overflow-wrap:anywhere;text-transform:none;letter-spacing:0;font-size:15px;margin:12px 0}
+footer{font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:760px){
+nav{gap:15px}nav a:first-child{display:none}
+main,.grid,.split{grid-template-columns:1fr}
+main{padding:38px 0 72px;gap:64px}
+h1{font-size:clamp(51px,11.9vw,80px)}
+.hero:before{background:radial-gradient(ellipse 80% 37% at 50% 73%,#145ed2,transparent)}
+.phone{width:72%;max-width:282px}
+section{padding:50px 0}.split{gap:10px}
+}
+</style>
+</head>
+<body>
+<div class="hero">
+<svg id="field" viewBox="0 0 1440 870" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+<div class="wrap">
+<header>
+<a class="brand" href="#"><svg width="34" height="32" viewBox="0 0 72 60" aria-hidden="true"><path fill="#287bff" d="M0 0h20l14 31L52 0h19L32 59z"/><path fill="#71ebff" d="M24 41 52 0h19L32 59z"/></svg>Velocity</a>
+<nav><a href="#features">Features</a><a href="#install">Install</a><a href="{{repo}}">GitHub ↗</a></nav>
+</header>
+<main>
+<div>
+<div class="label">Network test for Android</div>
+<h1>How fast is<br>your <span>network?</span></h1>
+<p>Test download and upload speeds, see how latency changes under load, and find weak Wi-Fi spots as you walk.</p>
+<a class="button" href="{{url}}">Download APK <svg width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v14m-6-6 6 6 6-6M3 16v5h18v-5"/></svg></a>
+<div class="meta">{{version}} &nbsp;·&nbsp; {{size}} &nbsp;·&nbsp; Android 12+<br>Debug-signed build for testing</div>
+</div>
+<div class="phone"><img src="phone.png" alt="Velocity speed test screen rendered on Android with the idle gauge and Start Test control"></div>
+</main>
+</div>
+</div>
+<div class="wrap">
+<section id="features">
+<h2>Beyond the speed reading.</h2>
+<div class="grid">
+<article><svg viewBox="0 0 300 80" aria-hidden="true"><path d="M0 55H50L61 35 70 55H94L107 7 120 68 137 34 150 55H185L201 21 214 55H300"/></svg>
+<h3>Timing under pressure</h3><p>Compare idle response times with readings taken during transfers. See when a busy connection might delay a call or game.</p></article>
+<article><svg viewBox="0 0 300 80" aria-hidden="true"><path d="M8 60Q78 -26 148 60T288 60M8 70Q78 0 148 60T288 44M8 78Q78 24 148 60T288 28"/></svg>
+<h3>Room by room</h3><p>Follow signal strength in dBm and check your Wi-Fi band and negotiated link rates where Android exposes them.</p></article>
+<article><svg viewBox="0 0 300 80" aria-hidden="true"><path d="M0 67 58 40 100 48 158 18 204 39 290 8"/><path opacity=".5" d="M0 74 58 62 100 66 158 43 204 58 290 31"/></svg>
+<h3>Your local history</h3><p>Compare two tests, filter by connection, or export CSV and JSON. Keep results on your device or switch saving off.</p></article>
+</div>
+</section>
+<section class="split" id="install"><div><small>Android 12 and newer</small><h2>Get Velocity.</h2><p>Version {{version}} · {{size}}</p><a href="{{repo}}/releases/tag/{{version}}">View release on GitHub ↗</a></div>
+<div>
+<details open><summary>Install the APK</summary><ol><li>Download Velocity-debug.apk on your Android device.</li><li>Check the SHA-256 below. Open the file and, if prompted, allow this source to install apps.</li><li>Tap Install. You can turn off that permission afterward.</li></ol><p>This is a debug build. A different signing key may require uninstalling an older build. Export your history first.</p></details>
+<details><summary>Verify SHA-256</summary><code>{{sha256}}</code><p>Compare this value with the output of sha256sum Velocity-debug.apk.</p></details>
+<details><summary>Release notes · {{version}}</summary><p>Initial testing release with adaptive transfers, a low-data mode, signal walk tests, local comparisons, a home screen widget and a Quick Settings shortcut.</p></details>
+<details id="privacy"><summary>Privacy policy</summary><p>No account, ads or analytics SDK. Tests connect to Cloudflare or your chosen origin, which receives your IP and test traffic. Cloudflare may use measurements for aggregate insights. DNS diagnostics resolve example.com. Testing uses up to 192 MB of payload or 12 MB in low-data mode, plus overhead.</p><p>Optional location and phone permissions reveal local network details. Saved history and exports may include Wi-Fi names. Clear saved results in Settings. Shared image cards exclude network names. GitHub handles site and APK requests under its own privacy policy.</p></details>
+</div></section>
+<footer>Velocity for Android <a href="{{repo}}/issues">Report an issue ↗</a></footer>
+</div>
+<script>
+const field=document.querySelector('#field');
+for(let i=0;i<55;i++){
+ const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+ path.setAttribute('d','M 330 '+(970+i*5)+' C 780 '+(850-i*10)+' 1090 '+(450+i*7)+' 1560 '+(10+i*6));
+ path.setAttribute('fill','none');path.setAttribute('stroke',i%7?'#538aff':'#62eaff');
+ path.setAttribute('opacity',.16+i*.005);field.append(path);
+}
+</script>
+</body></html>

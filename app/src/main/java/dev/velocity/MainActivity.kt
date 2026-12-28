@@ -98,9 +98,9 @@ class MainActivity:ComponentActivity() {
     val tabs=listOf("Speed Test","Network","History","Settings")
     BackHandler(tab!=0) { tab=0 }
     val scrolls=List(4) { rememberScrollState() }
-    val scope=rememberCoroutineScope()
+    
     MaterialTheme(colorScheme=colors) {
-        CompositionLocalProvider(Units provides unit) {
+        CompositionLocalProvider(LocalUnits provides unit) {
             Scaffold(bottomBar={
                 NavigationBar(containerColor=colors.background) {
                     tabs.forEachIndexed { i,title ->

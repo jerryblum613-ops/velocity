@@ -50,8 +50,8 @@ fun Context.link():Link {
             ScanResult.convertFrequencyMhzToChannelIfSupported(f).takeIf { it>0 }?.let { data["Channel"]="$it" }
             data["Security"]=mapOf(0 to "Open",1 to "WEP",2 to "WPA PSK",3 to "Enterprise",
                 4 to "WPA3 SAE",5 to "WPA3 Enterprise",6 to "Enhanced open")[w.currentSecurityType] ?: "Unavailable"
-            runCatching { wifi?.scanResults?.firstOrNull { it.BSSID==w.bssid && it.frequency==f } }
-                .getOrNull()?.let { data["Last scan width"]=listOf("20","40","80","160","80+80","320")
+            if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED) try { wifi?.scanResults?.firstOrNull { it.BSSID==w.bssid && it.frequency==f } } catch (_: SecurityException) { null }
+                ?.let { data["Last scan width"]=listOf("20","40","80","160","80+80","320")
                     .getOrNull(it.channelWidth)?.plus(" MHz") ?: "Unavailable" }
         }
     }
@@ -59,7 +59,7 @@ fun Context.link():Link {
         val tel=getSystemService(TelephonyManager::class.java)
         name=runCatching { tel?.networkOperatorName }.getOrNull()?.takeIf { it.isNotBlank() } ?: kind
         data["Operator"]=name
-        val type=runCatching { tel?.dataNetworkType }.getOrNull()
+        val type=if(checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE)==android.content.pm.PackageManager.PERMISSION_GRANTED) try { tel?.dataNetworkType } catch (_: SecurityException) { null } else null
         data["Radio"]=when(type) {
             20->"5G NR";13->"4G LTE";3,8,9,10,15->"3G";1,2->"2G";else->"Unavailable"
         }

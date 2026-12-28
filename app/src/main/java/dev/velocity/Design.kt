@@ -22,7 +22,7 @@ val ink @Composable get()=MaterialTheme.colorScheme.onSurface
 val muted @Composable get()=MaterialTheme.colorScheme.onSurfaceVariant
 val tint @Composable get()=MaterialTheme.colorScheme.primary
 val panel @Composable get()=MaterialTheme.colorScheme.surfaceContainer
-val Units=compositionLocalOf { "Mbps" }
+val LocalUnits=compositionLocalOf { "Mbps" }
 fun Double.f()=String.format(Locale.US,if(abs(this)<10) "%.2f" else "%.1f",this)
 fun Double?.ms()=this?.let { it.f()+" ms" } ?: "Unavailable"
 fun Double?.speed(unit:String)=this?.let { (it/when(unit){"MB/s"->8.0;"Gbps"->1000.0;else->1.0})
@@ -44,7 +44,7 @@ fun Double?.speed(unit:String)=this?.let { (it/when(unit){"MB/s"->8.0;"Gbps"->10
     }
 }
 @Composable fun Readings(d:Double?,u:Double?) {
-    val unit=Units.current
+    val unit=LocalUnits.current
     Row(Modifier.fillMaxWidth().background(panel,RoundedCornerShape(24.dp)).padding(vertical=16.dp),
         verticalAlignment=Alignment.CenterVertically) {
         listOf(d,u).forEachIndexed { i,v ->
@@ -81,11 +81,23 @@ fun Double?.speed(unit:String)=this?.let { (it/when(unit){"MB/s"->8.0;"Gbps"->10
     }
 }
 @Composable fun Gauge(live:Live,reduced:Boolean) {
-    val unit=Units.current
+    val unit=LocalUnits.current
     val target=(ln(1+(live.rate?:0.0))/ln(2501.0)).toFloat().coerceIn(0f,1f)
     val sweep by animateFloatAsState(target,if(reduced) snap() else spring(.85f,130f),label="dial")
     val base=muted
     val primary=tint
+    val labels=remember(unit) { listOf(1,10,50,250,1000).map { rate ->
+        val n=when(unit) {
+            "Gbps"->(rate/1000.0).toString()
+            "MB/s"->(rate/8.0).toString().removeSuffix(".0")
+            else->rate.toString()
+        }
+        (ln(1.0+rate)/ln(2501.0)).toFloat() to n
+    } }
+    val paint=remember(base) { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color=base.toArgb()
+        textAlign=android.graphics.Paint.Align.CENTER
+    } }
     Box(Modifier.fillMaxWidth().wrapContentWidth().widthIn(max=374.dp).fillMaxWidth().aspectRatio(1.16f),
         contentAlignment=Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
@@ -107,7 +119,12 @@ fun Double?.speed(unit:String)=this?.let { (it/when(unit){"MB/s"->8.0;"Gbps"->10
                 drawLine(if(t<=sweep) primary else base.copy(if(major) .8f else .34f),
                     pos(t,.45f),pos(t,if(major) .48f else .464f),if(major) 2.dp.toPx() else 1.dp.toPx())
             }
-            val length=if(live.rate==null) .045f else sweep.coerceAtLeast(.002f)
+            paint.textSize=w*.033f
+            labels.forEach { (t,label) ->
+                val pt=pos(t,.342f)
+                drawContext.canvas.nativeCanvas.drawText(label,pt.x,pt.y+paint.textSize*.35f,paint)
+            }
+            val length=if(live.rate==null) .006f else sweep.coerceAtLeast(.002f)
             arc(Blue.copy(.11f),w*.065f,length)
             repeat(160) { i ->
                 val a=length*i/160
@@ -117,7 +134,7 @@ fun Double?.speed(unit:String)=this?.let { (it/when(unit){"MB/s"->8.0;"Gbps"->10
         }
         Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.padding(top=22.dp)) {
             Text(live.phase.takeIf { it.length<18 } ?: "Paused",color=primary,fontWeight=FontWeight.Medium)
-            val number=live.rate.speed(unit)
+            val number=if(live.phase=="Ready") "0" else live.rate.speed(unit)
             Text(number,fontSize=(if(number.length>5) 43 else 62).sp,fontWeight=FontWeight.SemiBold,
                 letterSpacing=(-2).sp,maxLines=1)
             Note(unit)
