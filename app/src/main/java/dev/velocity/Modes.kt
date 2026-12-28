@@ -14,7 +14,6 @@ import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.*
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -113,5 +112,5 @@ val modes=listOf("Speed","Gaming","Stability","Wi-Fi")
             Column(Modifier.weight(1f)){dial()};Column(Modifier.weight(1f)){controls()}
         } else Column {dial();controls()}
     }
-    if(r!=null) Details(r)
+    if(r!=null) Details(r,showTiming=!gaming)
 }

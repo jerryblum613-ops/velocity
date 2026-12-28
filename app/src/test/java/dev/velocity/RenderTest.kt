@@ -26,9 +26,9 @@ class RenderTest {
             ui.onNodeWithText(label).performClick()
             ui.waitForIdle()
         }
-        if(name=="light") {
+        if(name=="light" || name=="phone") {
             select("Settings")
-            select("Light")
+            select(if(name=="light") "Light" else "OLED")
             select("Test")
         }
         ui.waitForIdle()
@@ -36,6 +36,7 @@ class RenderTest {
         val image=Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888)
         ui.runOnUiThread { view.draw(Canvas(image)) }
         if(name=="light") Assert.assertTrue(android.graphics.Color.red(image.getPixel(5,100))>180)
+        if(name=="phone") Assert.assertTrue(android.graphics.Color.red(image.getPixel(5,100))<30)
         val output=File("build/renders/$name.png")
         output.parentFile!!.mkdirs()
         output.outputStream().use {image.compress(Bitmap.CompressFormat.PNG,100,it)}

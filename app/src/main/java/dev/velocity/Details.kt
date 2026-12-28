@@ -35,7 +35,7 @@ fun Result.advice()=buildList {
     if(up.rate<5) add("Upload may limit video calls. Pause backups and retest.")
     if(down.rate<15) add("Limited download capacity. Compare off-peak hours and another network.")
 }
-@Composable fun Details(r:Result) {
+@Composable fun Details(r:Result,showTiming:Boolean=true) {
     val c=LocalContext.current
     val unit=LocalUnits.current
 
@@ -52,7 +52,7 @@ fun Result.advice()=buildList {
         else -> "Limited capacity"
     })
     Note("Estimates for this test path. Actual services, devices and competing traffic can change performance.")
-    if(!r.gaming) {
+    if(showTiming) {
     Line("Idle latency",r.ping.ms())
     Line("Jitter",r.jitter.ms())
     }

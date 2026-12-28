@@ -94,6 +94,7 @@ import kotlin.math.ceil
         if(active) {client.dispatcher.cancelAll();status="Stopped"} else {readings=emptyList();status=""}
         active=!active
     }
+    Spacer(Modifier.height(14.dp))
     Note("Keep this view open. One HTTP probe per second to ${server.removePrefix("https://")}. Slow responses can extend the test.")
     if(dns.isNotEmpty()) Line("DNS · example.com",dns)
 }

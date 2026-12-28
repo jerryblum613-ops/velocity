@@ -59,8 +59,8 @@ class MainActivity:ComponentActivity() {
     val dark=theme=="OLED" || (theme=="Dynamic" && isSystemInDarkTheme())
     val colors=when(theme) {
         "Dynamic"->if(dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        "Light"->lightColorScheme(primary=Color(0xff0059cb),background=Color(0xfffafafa),surfaceContainer=Color(0xffeeeeef))
-        else->darkColorScheme(primary=Color(0xff77aaff),background=Color.Black,surface=Color.Black,
+        "Light"->lightColorScheme(primary=Color(0xff0059cb),secondary=Color(0xff0059cb),secondaryContainer=Color(0xffdeebff),onSecondaryContainer=Color(0xff00387b),background=Color(0xfffafafa),surfaceContainer=Color(0xffeeeeef))
+        else->darkColorScheme(primary=Color(0xff77aaff),secondary=Color(0xff77aaff),secondaryContainer=Color(0xff122341),onSecondaryContainer=Color(0xff9ac2ff),background=Color.Black,surface=Color.Black,
             surfaceContainer=Color(0xff161719),onSurface=Color(0xfff4f8ff),onSurfaceVariant=Color(0xffa6a7ab))
     }
     SideEffect {

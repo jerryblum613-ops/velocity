@@ -16,7 +16,6 @@ import androidx.compose.ui.unit.*
 import java.util.Locale
 import kotlin.math.*
 
-val Blue=Color(0xFF2473FF)
 val Display=FontFamily(Font(R.font.manrope))
 val ink @Composable get()=MaterialTheme.colorScheme.onSurface
 val muted @Composable get()=MaterialTheme.colorScheme.onSurfaceVariant
@@ -40,7 +39,8 @@ fun Double?.speed(unit:String)=this?.let { (it/when(unit){"MB/s"->8.0;"Gbps"->10
 }
 @Composable fun Chips(values:List<String>,selected:String,onSelect:(String)->Unit) {
     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-        values.forEach { FilterChip(it==selected,{onSelect(it)},{Text(it)},shape=CircleShape) }
+        values.forEach { FilterChip(it==selected,{onSelect(it)},{Text(it)},shape=CircleShape,
+            colors=FilterChipDefaults.filterChipColors(selectedContainerColor=tint.copy(alpha=.13f),selectedLabelColor=tint)) }
     }
 }
 @Composable fun Readings(d:Double?,u:Double?) {
