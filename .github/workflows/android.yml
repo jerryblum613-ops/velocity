@@ -61,5 +61,16 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      - name: Check Pages availability
+        id: availability
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type | grep -qx workflow; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Choose GitHub Actions in Settings > Pages before deploying this website."
+          fi
       - uses: actions/deploy-pages@v4
+        if: steps.availability.outputs.enabled == 'true'
         id: deploy
