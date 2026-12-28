@@ -22,3 +22,5 @@ for key, value in meta.items():
 assert '{{' not in page
 (out/'index.html').write_text(page)
 shutil.copyfile('site/phone.png', out/'phone.png')
+shutil.copyfile('app/src/main/res/font/manrope.ttf', out/'manrope.ttf')
+shutil.copyfile('Manrope-LICENSE.txt', out/'Manrope-LICENSE.txt')

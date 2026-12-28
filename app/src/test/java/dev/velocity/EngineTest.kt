@@ -57,6 +57,17 @@ class EngineTest {
             runBlocking {Engine(url,true,{online}) { if(it.phase=="Downloading") online=false }.run("local",false)}
         }
     }
+    @Test fun gamingProfile()=fixture { url ->
+        val r=runBlocking {Engine(url,true,{true},true){}.run("local",false)}
+        assertEquals(24,r.idle.size)
+        assertTrue(r.jitter.isFinite())
+        assertEquals(12000000L,r.bytes)
+    }
+    @Test fun cancellationStopsTraffic()=fixture { url ->
+        lateinit var engine:Engine
+        engine=Engine(url,true,{true}) {if(it.phase=="Idle latency") engine.stop()}
+        assertThrows(CancellationException::class.java) {runBlocking {engine.run("local",false)}}
+    }
     @Test fun rejectedPayload() {
         MockWebServer().use { s ->
             s.enqueue(MockResponse().setBody("portal"))

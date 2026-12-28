@@ -59,9 +59,9 @@ class MainActivity:ComponentActivity() {
     val dark=theme=="OLED" || (theme=="Dynamic" && isSystemInDarkTheme())
     val colors=when(theme) {
         "Dynamic"->if(dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        "Light"->lightColorScheme(primary=Color(0xff0059cb),background=Color(0xfff7f9fe),surfaceContainer=Color(0xffe9eff9))
-        else->darkColorScheme(primary=Color(0xff62dfff),background=Color.Black,surface=Color.Black,
-            surfaceContainer=Color(0xff0e151f),onSurface=Color(0xfff4f8ff),onSurfaceVariant=Color(0xffa1afc2))
+        "Light"->lightColorScheme(primary=Color(0xff0059cb),background=Color(0xfffafafa),surfaceContainer=Color(0xffeeeeef))
+        else->darkColorScheme(primary=Color(0xff77aaff),background=Color.Black,surface=Color.Black,
+            surfaceContainer=Color(0xff161719),onSurface=Color(0xfff4f8ff),onSurfaceVariant=Color(0xffa6a7ab))
     }
     SideEffect {
         val window=(context as? android.app.Activity)?.window
@@ -75,7 +75,8 @@ class MainActivity:ComponentActivity() {
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     var signals by remember { mutableStateOf(listOf<Double>()) }
     var changes by remember { mutableStateOf(listOf<String>()) }
-    var walking by rememberSaveable { mutableStateOf(false) }
+    var mode by rememberSaveable(home) { mutableStateOf("Speed") }
+    val walking=tab==0 && mode=="Wi-Fi"
     val running by model.running.collectAsState()
     val result by model.result.collectAsState()
     val live by model.live.collectAsState()
@@ -89,78 +90,48 @@ class MainActivity:ComponentActivity() {
                 link=fresh
                 val radio=fresh.info["Radio"] ?: fresh.kind
                 if(changes.lastOrNull()!=radio) changes=(changes+radio).takeLast(8)
-                if(tab==1 || monitor) fresh.dbm?.let { signals=(signals+it.toDouble()).takeLast(120) }
-                delay(if(tab==1 && walking) 1000L else if(tab==1 || monitor) 3000L else 8000L)
+                if(tab==1 || monitor || walking) fresh.dbm?.let { signals=(signals+it.toDouble()).takeLast(120) }
+                delay(if(walking) 1000L else if(tab==1 || monitor) 3000L else 8000L)
             }
         }
     }
     LaunchedEffect(result) { if(result!=null && !reduced) haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
-    val tabs=listOf("Speed Test","Network","History","Settings")
+    val tabs=listOf("Test","Network","History","Settings")
     BackHandler(tab!=0) { tab=0 }
     val scrolls=List(4) { rememberScrollState() }
-    
+
     MaterialTheme(colorScheme=colors) {
         CompositionLocalProvider(LocalUnits provides unit) {
             Scaffold(bottomBar={
                 NavigationBar(containerColor=colors.background) {
                     tabs.forEachIndexed { i,title ->
                         NavigationBarItem(tab==i,{ tab=i },{Mark(i,if(tab==i)tint else muted)},
-                            label={Text(title,fontSize=12.sp)},colors=NavigationBarItemDefaults.colors(indicatorColor=panel))
+                            label={Text(title,fontSize=12.sp)},colors=NavigationBarItemDefaults.colors(indicatorColor=Color.Transparent))
                     }
                 }
             }) { insets ->
                 Column(Modifier.padding(insets).fillMaxSize().wrapContentWidth().widthIn(max=800.dp)
                     .fillMaxWidth().verticalScroll(scrolls[tab]).padding(horizontal=20.dp).padding(bottom=24.dp)) {
                     Row(Modifier.fillMaxWidth().padding(vertical=16.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Mark(4,tint)
-                        Spacer(Modifier.width(9.dp))
-                        Text(if(tab==0)"Velocity" else tabs[tab],fontSize=26.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1).sp)
+                        if(tab==0) Mark(4,ink)
+                        if(tab==0) Spacer(Modifier.width(9.dp))
+                        Text(if(tab==0)"Velocity" else tabs[tab],fontFamily=Display,fontSize=28.sp,fontWeight=FontWeight.Bold,letterSpacing=(-1).sp)
                         Spacer(Modifier.weight(1f))
-                        Text("●  "+link.kind,color=if(link.validated)tint else muted,fontSize=14.sp)
+                        Text(link.kind,color=muted,fontSize=14.sp)
                     }
                     when(tab) {
                         0->{
-                            BoxWithConstraints {
-                                val wide=maxWidth>=610.dp
-                                val dial:@Composable ()->Unit={Gauge(live,reduced)}
-                                val controls:@Composable ()->Unit={
-                                    Column {
-                                        Readings(live.down?:live.rate,result?.up?.rate?:live.rate.takeIf { live.phase=="Uploading" })
-                                        Spacer(Modifier.height(14.dp))
-                                        Button({
-                                            if(running) model.cancel() else {
-                                                if(!reduced) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                model.start(server,low,save)
-                                            }
-                                        },Modifier.fillMaxWidth().heightIn(min=62.dp),colors=ButtonDefaults.buttonColors(
-                                            containerColor=if(running)panel else Color(0xff1061e8),contentColor=if(running)ink else Color.White)) {
-                                            Text(if(running)"Stop test" else if(result!=null)"Test again" else "Start Test",
-                                                fontWeight=FontWeight.SemiBold,fontSize=20.sp)
-                                        }
-                                    }
-                                }
-                                if(wide) Row(verticalAlignment=Alignment.CenterVertically) {
-                                    Box(Modifier.weight(1f)){dial()};Box(Modifier.weight(1f)){controls()}
-                                } else Column {dial();controls()}
+                            ModeBar(mode,running) {
+                                mode=it
+                                if(!reduced) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
-                            if(running) {
-                                LinearProgressIndicator({live.progress},Modifier.fillMaxWidth().padding(top=14.dp))
-                                Line("Idle latency",live.ping.ms())
-                                Graph(live.trace,"Transfer Mbps")
-                                Note("${(live.bytes/1e6).f()} MB payload")
-                            } else if(result!=null) Details(result!!)
-                            else {
-                                if(live.phase!="Ready") Text(live.phase,color=tint,modifier=Modifier.padding(top=12.dp))
-                                Line("Connection",link.name)
-                                Row(verticalAlignment=Alignment.CenterVertically) {
-                                    Note("Up to ${if(low)12 else 192} MB + overhead")
-                                    Spacer(Modifier.weight(1f))
-                                    TextButton({tab=3}) { Text(if(low)"Low data" else "Standard") }
-                                }
-                                Server(server) {server=it}
+                            when(mode) {
+                                "Wi-Fi" -> Coverage(link,signals,reduced)
+                                "Stability" -> Stability(server,reduced)
+                                else -> Everyday(mode,link,live,result,running,low,reduced,model,server,save)
                             }
                         }
-                        1->NetworkPage(link,signals,changes,walking,{walking=it;signals=emptyList()},server,running)
+                        1->NetworkPage(link,signals,changes)
                         2->History(history)
                         3->{
                             Heading("Appearance")
@@ -179,8 +150,9 @@ class MainActivity:ComponentActivity() {
                             if(confirm) AlertDialog({confirm=false},title={Text("Erase all saved tests?")},
                                 confirmButton={TextButton({model.clear();confirm=false}){Text("Erase")}},
                                 dismissButton={TextButton({confirm=false}){Text("Cancel")}})
-                            Calculator(result?.down?.rate?:history.firstOrNull()?.down?.rate)
-                            Note("Velocity  1.0.0   /   Android 12+")
+                            Fold("Download time calculator") { Calculator(result?.down?.rate?:history.firstOrNull()?.down?.rate) }
+                            Fold("Typeface license") { Note(remember { context.resources.openRawResource(R.raw.manrope_license).bufferedReader().use { it.readText() } }) }
+                            Note("Velocity  1.1.0   /   Android 12+")
                         }
                     }
                 }

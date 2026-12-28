@@ -38,7 +38,7 @@ class Model(val app:Application):AndroidViewModel(app) {
         job?.cancel()
         engine?.stop()
     }
-    fun start(server:String,low:Boolean,save:Boolean) {
+    fun start(server:String,low:Boolean,save:Boolean,gaming:Boolean) {
         if(running.value) return
         running.value=true
         result.value=null
@@ -47,9 +47,9 @@ class Model(val app:Application):AndroidViewModel(app) {
             try {
                 if(net==null) throw java.io.IOException("Offline • connect to a network")
                 val link=app.link()
-                val test=Engine(server,low,{ app.manager().activeNetwork==net }) { live.value=it }
+                val test=Engine(server,low,{ app.manager().activeNetwork==net },gaming) { live.value=it }
                 engine=test
-                val r=test.run(link.name,link.kind=="Cellular").copy(transport=link.kind)
+                val r=test.run(link.name,link.kind=="Cellular").copy(transport=link.kind,gaming=gaming)
                 if(save) {
                     db.tests().add(Record(r.time,gson.toJson(r)))
                     widget(app,r)

@@ -27,28 +27,31 @@ class Latest:AppWidgetProvider() {
 }
 fun widget(c:Context,r:Result?=null,update:Boolean=true) {
     val prefs=c.getSharedPreferences("velocity",0)
-    if(update) prefs.edit().putString("latest",r?.let { "↓ ${it.down.rate.f()}    ↑ ${it.up.rate.f()} Mbps" }).apply()
+    if(update) prefs.edit().putLong("latestTime",r?.time?:0L).putString("latest",r?.let { "↓ ${it.down.rate.f()}    ↑ ${it.up.rate.f()} Mbps" }).apply()
     val views=RemoteViews(c.packageName,R.layout.latest)
-    views.setTextViewText(R.id.latest,"VELOCITY\n"+prefs.getString("latest","Start a test"))
-    views.setOnClickPendingIntent(R.id.latest,c.openApp())
+    val stamp=prefs.getLong("latestTime",0L)
+    val title=if(stamp>0) "Velocity    ·    "+java.text.SimpleDateFormat("MMM d, HH:mm",java.util.Locale.getDefault()).format(Date(stamp)) else "Velocity"
+    views.setTextViewText(R.id.widget_header,title)
+    views.setTextViewText(R.id.latest,prefs.getString("latest","Start a test"))
+    views.setOnClickPendingIntent(R.id.widget,c.openApp())
     AppWidgetManager.getInstance(c).updateAppWidget(ComponentName(c,Latest::class.java),views)
 }
 fun share(c:Context,r:Result) {
     val bitmap=Bitmap.createBitmap(1080,720,Bitmap.Config.ARGB_8888)
     val canvas=Canvas(bitmap)
-    canvas.drawColor(0xff060d19.toInt())
+    canvas.drawColor(0xff101113.toInt())
     val paint=Paint(Paint.ANTI_ALIAS_FLAG)
     fun label(text:String,x:Int,y:Int,size:Int,color:Int=Color.WHITE) {
         paint.color=color; paint.textSize=size.toFloat();paint.isFakeBoldText=size>44
         canvas.drawText(text,x.toFloat(),y.toFloat(),paint)
     }
-    label("V   VELOCITY",70,104,40,Color.CYAN)
+    label("V   VELOCITY",70,104,40,0xff77aaff.toInt())
     label(r.transport,810,104,32)
     listOf(r.down,r.up).forEachIndexed { i,t->
         val x=70+i*500
         label(if(i==0) "DOWNLOAD" else "UPLOAD",x,225,30,Color.LTGRAY)
         label(t.rate.f(),x,345,95)
-        label("Mbps",x,405,34,Color.CYAN)
+        label("Mbps",x,405,34,0xff77aaff.toInt())
         paint.strokeWidth=6f
         val samples=t.samples
         for(j in 1..samples.lastIndex) {

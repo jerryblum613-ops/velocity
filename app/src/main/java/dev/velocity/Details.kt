@@ -38,30 +38,45 @@ fun Result.advice()=buildList {
 @Composable fun Details(r:Result) {
     val c=LocalContext.current
     val unit=LocalUnits.current
-    var expanded by remember(r.time) { mutableStateOf(false) }
+
     val good=uses.count { r.reason(it)=="Good fit" }
-    Heading("$good of 8 activity targets met")
+    Heading(when {
+        r.jitter>25 -> "Uneven response times"
+        r.ping>100 -> "Slow response times"
+        r.gaming && r.ping>60 -> "Noticeable game delay possible"
+        r.gaming && r.jitter>15 -> "Timing may vary in play"
+        (r.penalty()?:0.0)>50 -> "Delay rises under load"
+        r.gaming -> "Responsive test path"
+        good==8 -> "Ready for demanding tasks"
+        r.down.rate>=25 && r.up.rate>=5 -> "Good for everyday use"
+        else -> "Limited capacity"
+    })
     Note("Estimates for this test path. Actual services, devices and competing traffic can change performance.")
+    if(!r.gaming) {
     Line("Idle latency",r.ping.ms())
     Line("Jitter",r.jitter.ms())
+    }
+    Fold("Latency under load") {
     Line("Stability estimate",when { r.jitter<10->"Steady idle timing";r.jitter<25->"Variable timing";else->"High variation" })
     Line("Loaded ↓",r.down.loaded.ms())
     Line("Loaded ↑",r.up.loaded.ms())
     Line("Bufferbloat",r.penalty()?.let { (if(it>50)"High" else if(it>20)"Moderate" else "Low")+" · +"+it.ms() } ?: "Unavailable")
+    }
     r.advice().forEach { Note(it);Spacer(Modifier.height(8.dp)) }
-    Heading("Throughput")
+    Fold("Throughput graphs") {
     listOf(r.down,r.up).forEachIndexed { i,t->
         Line(if(i==0)"Download" else "Upload",t.rate.speed(unit)+" "+unit)
-        Graph(t.samples,"Speed in Mbps",if(i==0)tint else Blue)
+        Graph(t.samples,"Speed in Mbps",if(i==0)tint else muted)
         Note("Peak sample  ${t.samples.maxOrNull().speed(unit)} $unit")
     }
-    Heading("Activity estimates")
+    }
+    Fold("Activity estimates") {
     uses.forEach { Line(it.title,r.reason(it)) }
+    }
+    Fold("Technical details") {
     Line("Test duration","${r.seconds.f()} seconds")
     Line("Payload","${(r.bytes/1e6).f()} MB")
     Line("Server",r.server.removePrefix("https://"))
-    TextButton({expanded=!expanded}) { Text(if(expanded)"Hide technical details" else "Show technical details") }
-    if(expanded) {
         Line("Path",r.transport+" · "+r.network)
         Line("Packet loss","Unavailable over HTTP")
         Note("Idle HTTP round trips in ms • "+r.idle.joinToString { it.f() })
@@ -70,7 +85,7 @@ fun Result.advice()=buildList {
     FilledTonalButton({share(c,r)},Modifier.fillMaxWidth()) { Text("Share result card") }
 }
 @Composable fun Calculator(measured:Double?) {
-    Heading("Download time")
+
     var size by rememberSaveable { mutableStateOf("") }
     var speed by rememberSaveable(measured) { mutableStateOf(measured?.f().orEmpty()) }
     OutlinedTextField(size,{size=it},label={Text("File size • GB")},singleLine=true)

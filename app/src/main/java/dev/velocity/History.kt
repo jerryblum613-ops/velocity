@@ -57,8 +57,10 @@ fun csv(rows:List<Result>)=buildString {
         history.filter { (type=="All" || it.transport==type) && (network=="All networks" || it.network==network) && it.time>=since }
     }
     Chips(listOf("All time")+days.keys,range){range=it}
+    Fold(if(type=="All" && network=="All networks") "Filter by network" else "$type · $network") {
     Chips(listOf("All")+history.map { it.transport }.distinct(),type){type=it}
     Chips(listOf("All networks")+history.map { it.network }.distinct(),network){network=it}
+    }
     if(rows.isEmpty()) {Note("No tests match these filters.");return}
     Heading("Trends  ·  ${rows.size} tests")
     Chips(listOf("Download","Upload","Jitter"),metric){metric=it}
@@ -72,11 +74,13 @@ fun csv(rows:List<Result>)=buildString {
     if(values.size>1) Slider(index.toFloat(),{index=it.toInt()},valueRange=0f..values.lastIndex.toFloat())
     Line(rows.asReversed()[index].date(),format(values[index]))
     Line("Average",format(values.average()))
+    Fold("Compare networks and ranges") {
     Line("Best",format(if(metric=="Jitter")values.min() else values.max()))
     Line("Worst",format(if(metric=="Jitter")values.max() else values.min()))
     Note("Stability proxy • ${rows.count { it.jitter<15 } *100/rows.size}% of saved tests below 15 ms jitter. Interrupted tests are excluded.")
     Heading("By connection")
     rows.groupBy { it.transport+" · "+it.network }.forEach { (k,v)->Line(k,format(v.map { value(it) }.average())) }
+    }
     val scope=rememberCoroutineScope()
     var status by remember { mutableStateOf("") }
     @Composable fun export(json:Boolean) {
@@ -96,7 +100,8 @@ fun csv(rows:List<Result>)=buildString {
     }
     Row { export(false);export(true) }
     if(status.isNotEmpty()) Note(status)
-    Heading("Compare two tests")
+    Heading("Tests")
+    Note("Tap a result for details or select two to compare.")
     if(picked.size==2) Row {
         picked.forEach { r->
             Column(Modifier.weight(1f).padding(6.dp)) {
@@ -114,7 +119,7 @@ fun csv(rows:List<Result>)=buildString {
         HorizontalDivider(color=muted.copy(.18f))
         Row(Modifier.fillMaxWidth().clickable { detail=r }.padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Note(r.date()+" · "+r.network)
+                Note(r.date()+" · "+r.network+if(r.gaming)" · Gaming" else "")
                 Text("↓ ${r.down.rate.speed(unit)}    ↑ ${r.up.rate.speed(unit)}  $unit")
             }
             Checkbox(r in picked,{ picked=if(it)(picked+r).takeLast(2) else picked-r })

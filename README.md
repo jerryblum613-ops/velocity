@@ -2,6 +2,12 @@
 
 Native Kotlin and Jetpack Compose network diagnostics for Android 12+.
 
+Velocity has four tests. **Speed** measures sustained transfer rates and responsiveness. **Gaming** samples idle timing 24 times and increases the probe frequency during transfers. **Stability** measures HTTP availability, median and 95th percentile response times across 60, 180 or 300 probes, with a separate DNS resolution check. **Wi-Fi** plots the signal Android reports and records user-positioned readings on a four-by-six grid. Unmeasured cells stay empty.
+
+History saves Speed and Gaming runs. Stability and the Wi-Fi grid are temporary sessions and end when you leave those views. No indoor position is inferred. The grid is a schematic, not a geographically calibrated map.
+
+[Latest debug APK](https://github.com/jerryblum613-ops/velocity/releases/latest/download/Velocity-debug.apk) · [Release notes and checksums](https://github.com/jerryblum613-ops/velocity/releases) · [Build status](https://github.com/jerryblum613-ops/velocity/actions/workflows/android.yml)
+
 ## Build
 
 Use JDK 17, the Android SDK with platform 35 and build tools 34.0.0, and the checked-in Gradle wrapper.
@@ -16,7 +22,7 @@ The debug APK is in `app/build/outputs/apk/debug`. Android generates a local deb
 
 Velocity uses the [documented Cloudflare speed test endpoints](https://github.com/cloudflare/speedtest#api-reference) with automatic anycast routing by default. This is an independent client with its own methodology. It does not use Cloudflare's scoring or reproduce the results of another app. Confirm provider terms and capacity before scaling distribution. Use an authorized dedicated origin for sustained deployments.
 
-- One warm-up, then eight uncached HTTP probes. Idle latency is the median and jitter the mean absolute adjacent difference. Loaded probes run alongside each transfer. These are application-level response times. HTTP cannot directly report packet loss.
+- One warm-up, then eight (Gaming: 24) uncached HTTP probes. Idle latency is the median and jitter the mean absolute adjacent difference. Loaded probes run alongside each transfer. These are application-level response times. HTTP cannot directly report packet loss.
 - Two or four concurrent HTTP/1.1 workers adapt payload size to observed completion times. Each phase stops scheduling requests after six seconds or the payload cap, allowing outstanding requests to finish. A call has a 12-second timeout. Caps are 6 or 96 decimal MB per direction plus protocol overhead.
 - Sustained goodput uses transferred bytes divided by monotonic wall time, including request delays. Download samples count reads, uploads count acknowledged requests. Peak samples can be bursty. Short tests, proxy behavior, server capacity, CPU, radio transitions and buffering affect readings. A missing loaded sample stays unavailable. Activity thresholds are estimates, not certifications.
 - Changing the active Android network aborts a run. Backgrounding cancels bulk tests. No continuous background service. History groups by visible name and transport, so redacted or identical names can combine connections. Signal and cellular details vary by device, permissions and active subscription.
@@ -35,8 +41,12 @@ Replace the hostname with your own DNS name and choose Settings → Test server 
 
 ## Release
 
-Configure Pages to use GitHub Actions. Update versionCode and versionName together, then push a matching vX.Y.Z tag. The Android workflow tests, runs lint, verifies the debug APK, creates a release with SHA-256 and JSON metadata, and deploys the generated site. Set the Pages environment to permit version tags. To render locally, run `python3 site/build.py Velocity-debug.apk v1.0.0 jerryblum613-ops/velocity` from the root with the verified APK. Output is under build/site.
+Configure Pages to use GitHub Actions. Update versionCode and versionName together, then push a matching vX.Y.Z tag. The Android workflow tests, runs lint, verifies the debug APK, creates a release with SHA-256 and JSON metadata, and deploys the generated site. Set the Pages environment to permit version tags. To render locally, run `python3 site/build.py Velocity-debug.apk v1.1.0 jerryblum613-ops/velocity` from the root with the verified APK. Output is under build/site.
 
 ## Privacy
 
 No login or analytics SDK. The selected server sees the client IP and traffic. DNS diagnostics resolve example.com. Local history can contain network names. Exports include those names, while shared PNG cards omit them. Clear history or disable saving in Settings. Optional phone and location permissions are requested only from Network. The widget caches the latest saved speeds locally.
+
+## Website verification
+
+Run `python3 site/verify.py build/site` after publication to compare the link in the generated HTML to the hosted release, or pass the HTTPS site root as the argument. The independent static website also checks GitHub’s latest release metadata when loaded, retaining the embedded download if the API is unavailable. The APK name and repository are validated before switching the link.

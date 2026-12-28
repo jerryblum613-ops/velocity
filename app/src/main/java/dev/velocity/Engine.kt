@@ -15,7 +15,7 @@ data class Live(val phase:String="Ready", val rate:Double?=null, val trace:List<
 data class Transfer(val rate:Double, val samples:List<Double>, val loaded:Double?)
 data class Result(val down:Transfer, val up:Transfer, val idle:List<Double>, val bytes:Long,
                   val seconds:Double, val server:String, val network:String, val cell:Boolean,
-                  val time:Long=System.currentTimeMillis(), val transport:String=if(cell) "Cellular" else "Wi-Fi") {
+                  val time:Long=System.currentTimeMillis(), val transport:String=if(cell) "Cellular" else "Wi-Fi",val gaming:Boolean=false) {
     val ping get() = median(idle)!!
     val jitter get() = idle.zipWithNext { a,b -> abs(a-b) }.average()
 }
@@ -34,7 +34,7 @@ fun endpoint(input:String):String {
 
 // One engine per run. Separate HTTP/1.1 sockets keep probes independent of bulk transfers.
 class Engine(private val server:String, private val low:Boolean, private val connected:()->Boolean,
-             private val emit:(Live)->Unit) {
+             private val gaming:Boolean=false, private val emit:(Live)->Unit) {
     private val client=OkHttpClient.Builder().protocols(listOf(Protocol.HTTP_1_1))
         .followRedirects(false).retryOnConnectionFailure(false)
         .callTimeout(12,TimeUnit.SECONDS).connectTimeout(5,TimeUnit.SECONDS).build()
@@ -84,10 +84,11 @@ class Engine(private val server:String, private val low:Boolean, private val con
         try {
             emit(Live("Connecting"))
             probe()
-            val idle=List(8) { i ->
+            val rounds=if(gaming) 24 else 8
+            val idle=List(rounds) { i ->
                 val ms=probe()
-                emit(Live("Idle latency",progress=(i+1)*.02f,ping=ms))
-                delay(90)
+                emit(Live("Idle latency",progress=(i+1)*.16f/rounds,ping=ms))
+                delay(if(gaming) 125 else 90)
                 ms
             }
             val ping=median(idle)!!
@@ -129,7 +130,7 @@ class Engine(private val server:String, private val low:Boolean, private val con
             while(workers.any { it.isActive }) {
                 val ms=try { probe() } catch(_:IOException) { null }
                 if(ms!=null && workers.any { it.isActive }) probes.add(ms)
-                delay(220)
+                delay(if(gaming) 125 else 220)
             }
         }
         var last=start
