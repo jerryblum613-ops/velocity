@@ -8,7 +8,7 @@
     <uses-feature android:name="android.hardware.telephony" android:required="false"/>
     <uses-feature android:name="android.hardware.wifi" android:required="false"/>
     <application android:allowBackup="false" android:usesCleartextTraffic="false"
-        android:label="Velocity" android:icon="@drawable/logo" android:theme="@android:style/Theme.Material.NoActionBar">
+        android:label="Velocity" android:icon="@drawable/logo" android:theme="@style/VelocityTheme">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

@@ -11,7 +11,8 @@ import kotlin.math.*
 
 const val EDGE = "https://speed.cloudflare.com"
 data class Live(val phase:String="Ready", val rate:Double?=null, val trace:List<Double> = emptyList(),
-                val progress:Float=0f, val down:Double?=null, val ping:Double?=null, val bytes:Long=0, val timing:List<Double> = emptyList(), val idleTiming:List<Double> = emptyList())
+                val progress:Float=0f, val down:Double?=null, val ping:Double?=null, val bytes:Long=0, val timing:List<Double> = emptyList(), val idleTiming:List<Double> = emptyList(),
+                val problem:Problem?=null,val slow:Boolean=false)
 data class Transfer(val rate:Double, val samples:List<Double>, val loaded:Double?)
 data class Result(val down:Transfer, val up:Transfer, val idle:List<Double>, val bytes:Long,
                   val seconds:Double, val server:String, val network:String, val cell:Boolean,
@@ -61,7 +62,7 @@ class Engine(private val server:String, private val low:Boolean, private val con
                 total.addAndGet(size.toLong())
                 return
             }
-            val buf=ByteArray(32768)
+            val buf=ByteArray(if(size==0)1 else 32768)
             var received=0
             while(true) {
                 val n=stream.read(buf)
@@ -93,7 +94,9 @@ class Engine(private val server:String, private val low:Boolean, private val con
                 delay(if(gaming) 125 else 90)
             }
             val ping=median(idle)!!
+            emit(Live("Downloading",progress=.16f,ping=ping,timing=idle,idleTiming=idle))
             val down=transfer(false,ping,null,idle)
+            emit(Live("Uploading",progress=.58f,down=down.rate,ping=ping,bytes=total.get(),timing=idle,idleTiming=idle))
             val up=transfer(true,ping,down.rate,idle)
             checkLink()
             Result(down,up,idle,total.get(),(System.nanoTime()-start)/1e9,server,network,cell)

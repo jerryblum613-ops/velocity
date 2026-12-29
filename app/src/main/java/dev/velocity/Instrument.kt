@@ -27,15 +27,105 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.*
 import kotlin.math.*
+import androidx.compose.foundation.gestures.*
+import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.window.Popup
 
 @Composable fun Graph(data:List<Double>,label:String,color:Color=tint,selected:Int=-1,
-                      height:Int=126,second:List<Double> = emptyList(),gaps:Set<Int> = emptySet()) {
+                      height:Int=126,second:List<Double> = emptyList(),gaps:Set<Int> = emptySet(),
+                      onPick:(Int)->Unit={}) {
+    var cursor by remember(label){mutableIntStateOf(-1)}
+    var zoom by remember(label){mutableFloatStateOf(1f)}
+    var origin by remember(label){mutableFloatStateOf(0f)}
+    val n=data.size
+    val span=(n/zoom).roundToInt().coerceIn(min(4,n),n)
+    val start=origin.roundToInt().coerceIn(0,n-span)
+    val total by rememberUpdatedState(n)
+    val latest by rememberUpdatedState(Triple(start,span,onPick))
+    val tap=pulse()
+    val unit=LocalUnits.current
+    val active=if(selected>=0)selected else cursor
+    fun format(v:Double)=when {
+        "dBm" in label -> v.toInt().toString()+" dBm"
+        "ms" in label || label=="Latency" || label=="Jitter" -> v.ms()
+        else -> v.speed(unit)+" "+unit
+    }
+    fun reading(i:Int)=if(i in gaps)"Interrupted" else format(data[i])+
+        (second.getOrNull(i)?.let {"  /  "+format(it)}?:"")
+    val gestures=Modifier.pointerInput(label,n>0) {
+        if(n==0)return@pointerInput
+        awaitEachGesture {
+            val down=awaitFirstDown()
+            var dragging=false
+            var multi=false
+            while(true) {
+                val event=awaitPointerEvent()
+                val finger=event.changes.first()
+                if(finger.isConsumed) break
+                val (first,count,callback)=latest
+                if(count==0)break
+                if(event.changes.size>1){
+                    multi=true
+                    val x=(event.calculateCentroid(useCurrent=false).x/size.width).coerceIn(0f,1f)
+                    val factor=event.calculateZoom().takeIf {it.isFinite()}?:1f
+                    zoom=(zoom*factor).coerceIn(1f,max(1f,total/4f))
+                    origin=(origin+x*(count-total/zoom)-event.calculatePan().x/size.width*count)
+                        .coerceIn(0f,max(0f,total-total/zoom))
+                    event.changes.forEach {it.consume()}
+                } else if(!multi) {
+                    val delta=finger.position-down.position
+                    if(!dragging && delta.getDistance()>viewConfiguration.touchSlop){
+                        if(abs(delta.y)>abs(delta.x))break
+                        dragging=true
+                    }
+                    if(dragging || !finger.pressed){
+                        val next=first+((count-1)*(finger.position.x/size.width).coerceIn(0f,1f)).roundToInt()
+                        if(next!=cursor){
+                            if(!dragging || cursor<0)tap()
+                            cursor=next
+                            callback(next)
+                        }
+                        finger.consume()
+                    }
+                }
+                if(event.changes.none{it.pressed})break
+            }
+        }
+    }
+    Box(Modifier.fillMaxWidth()) {
+        val visible=start until start+span
+        Plot(data.subList(start,start+span),label,color,if(active in visible)active-start else -1,
+            height,if(second.size==n)second.subList(start,start+span) else emptyList(),
+            gaps.filter { it in visible }.map {it-start}.toSet(),gestures.semantics {
+                if(n>0){
+                    val i=if(active in visible)active else visible.last
+                    stateDescription="Sample ${i+1} of $n, "+reading(i)
+                    progressBarRangeInfo=ProgressBarRangeInfo(i.toFloat(),start.toFloat()..visible.last.toFloat())
+                    setProgress {cursor=it.roundToInt().coerceIn(visible);onPick(cursor);true}
+                }
+            })
+        if(cursor in visible && active in visible){
+            Popup(alignment=Alignment.TopCenter,offset=IntOffset(0,with(LocalDensity.current){(-26).dp.roundToPx()}),
+                onDismissRequest={cursor=-1}) {
+                Text("#${active+1}  "+reading(active),color=surface,fontFamily=mono,fontSize=12.sp,
+                    modifier=Modifier.background(ink,RoundedCornerShape(6.dp)).clickable {cursor=-1}.padding(6.dp))
+            }
+        }
+        if(zoom>1f)TextButton({zoom=1f;origin=0f;cursor=-1},Modifier.align(Alignment.BottomEnd)){
+            Text("Reset zoom",color=accentText,modifier=Modifier.background(surface))
+        }
+    }
+}
+
+@Composable private fun Plot(data:List<Double>,label:String,color:Color,selected:Int,
+                      height:Int,second:List<Double>,gaps:Set<Int>,input:Modifier) {
     val guide=muted
     val other=ink
-    val reveal=remember { Animatable(0f) }
-    val off=MotionOff.current
+    val off=LocalMotionOff.current
+    val reveal=remember { Animatable(if(off)1f else 0f) }
+    val marker=easing(max(0,selected).toFloat(),"sample")
     LaunchedEffect(off,data.isEmpty()) { if(off)reveal.snapTo(1f) else if(data.isNotEmpty())reveal.animateTo(1f,tween(420)) }
-    Canvas(Modifier.fillMaxWidth().height(height.dp).padding(vertical=9.dp,horizontal=5.dp).semantics {
+    Canvas(input.fillMaxWidth().height(height.dp).padding(vertical=9.dp,horizontal=5.dp).semantics {
         contentDescription=label+if(data.isEmpty()) ", waiting for samples" else ", range ${data.min().f()} to ${data.max().f()}"
     }) {
         val w=size.width
@@ -61,7 +151,8 @@ import kotlin.math.*
             val idx=if(selected in list.indices)selected else list.lastIndex
             if(idx !in gaps){
                 val p=point(list,idx)
-                if(primary && selected>=0)drawLine(guide,Offset(p.x,0f),Offset(p.x,h))
+                val x=w*marker.value/max(1,list.lastIndex)
+                if(primary && selected>=0)drawLine(guide,Offset(x,0f),Offset(x,h))
                 drawCircle(stroke.copy(.19f),9.dp.toPx(),p)
                 drawCircle(stroke,4.dp.toPx(),p)
             }
@@ -74,19 +165,23 @@ import kotlin.math.*
     }
 }
 
+private val angles=Array(137) {
+    val a=(137+it*266.0/136)*PI/180
+    Offset(cos(a).toFloat(),sin(a).toFloat())
+}
 @Composable fun Gauge(live:Live,reduced:Boolean) {
     val unit=LocalUnits.current
-    val ready=live.phase=="Ready" || (live.rate==null && live.progress==0f && live.phase!="Connecting")
+    val ready=live.phase=="Ready" || live.problem!=null
     val up=live.phase=="Uploading"
     val rate=live.rate
     val base=ink
     val guide=muted
     val accent=tint
     val back=surface
-    val night=Night.current
+    val night=LocalNight.current
     val fraction=(ln(1+(rate?:0.0))/ln(2501.0)).toFloat().coerceIn(0f,1f)
-    val sweep=easing(if(ready)0f else if(rate==null)live.progress else fraction,"sweep")
-    val animated=animateFloatAsState((rate?:0.0).toFloat(),if(reduced)snap() else tween(185,easing=LinearEasing),label="rate")
+    val sweep=easing(if(ready)0f else fraction,"sweep")
+    val animated=key(live.phase){animateFloatAsState((rate?:0.0).toFloat(),if(reduced)snap() else tween(185,easing=LinearEasing),label="rate")}
     val paint=remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         textAlign=android.graphics.Paint.Align.CENTER
         typeface=android.graphics.Typeface.MONOSPACE
@@ -98,13 +193,14 @@ import kotlin.math.*
             val w=size.width
             val c=Offset(w*.5f,w*.495f)
             val start=137f
+            val ticks=angles
             fun pos(t:Float,r:Float):Offset {
                 val angle=(start+t*266f)*PI/180
                 return c+Offset(cos(angle).toFloat(),sin(angle).toFloat())*w*r
             }
             val f=sweep.value
             val active=if(up)base else accent
-            val rim=if(night)Color(0xff343934) else Color(0xffc9cdc1)
+            val rim=if(night)Color(0xff36373b) else Color(0xffd0ccc7)
             // Stippled inner field with a clear center for the readout.
             for(y in -15..15) for(x in -16..16) {
                 val r2=x*x+y*y
@@ -129,7 +225,7 @@ import kotlin.math.*
             repeat(137) { i->
                 val t=i/136f
                 drawLine(if(t<=f)active else guide.copy(if(i%8==0) .9f else .52f),
-                    pos(t,.477f),pos(t,if(i%8==0).497f else .485f),if(i%8==0)w*.004f else w*.002f)
+                    c+ticks[i]*(w*.477f),c+ticks[i]*(w*if(i%8==0).497f else .485f),if(i%8==0)w*.004f else w*.002f)
             }
             paint.textSize=w*.032f
             paint.color=guide.toArgb()
@@ -150,7 +246,7 @@ import kotlin.math.*
         Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.padding(top=(width*.077f).dp)) {
             if(ready) {
                 Mark(4,accent,38)
-                Text("Ready",fontFamily=Display,fontSize=(width*.176f).coerceAtMost(78f).sp,
+                Text(live.problem?.title?:"Ready",fontFamily=Display,fontSize=(width*if(live.problem!=null).105f else .176f).coerceAtMost(78f).sp,
                     letterSpacing=(-3.8).sp,lineHeight=(width*.214f).sp)
                 Tech("SPEED  /  $unit",guide)
             } else {
@@ -158,11 +254,11 @@ import kotlin.math.*
                     Mark(if(rate==null)5 else if(up)9 else 8,accent,17)
                     Tech(live.phase.uppercase(),accent)
                 }
-                val number=if(rate!=null)animated.value.toDouble().speed(unit) else live.ping?.f()?:"···"
+                val number=if(rate!=null)animated.value.toDouble().speed(unit) else if(up || live.phase=="Downloading")"···" else live.ping?.f()?:"···"
                 val font=min(98f,width*min(.253f,1.01f/number.length))
                 Text(number,fontFamily=Display,fontSize=font.sp,lineHeight=(font*1.19f).sp,
                     letterSpacing=(-font*.045f).sp,maxLines=1)
-                Tech(if(rate==null)"ms" else unit,base,15)
+                Tech(if(rate!=null || up || live.phase=="Downloading")unit else if(live.phase=="Connecting")"SERVER" else "ms",base,15)
             }
         }
         if(!ready) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth(.375f)) {

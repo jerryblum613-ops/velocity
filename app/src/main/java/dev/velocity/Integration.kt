@@ -36,7 +36,8 @@ fun widget(c:Context,r:Result?=null,update:Boolean=true) {
     views.setOnClickPendingIntent(R.id.widget,c.openApp())
     AppWidgetManager.getInstance(c).updateAppWidget(ComponentName(c,Latest::class.java),views)
 }
-fun share(c:Context,r:Result) {
+suspend fun share(c:Context,r:Result) {
+    val uri=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
     val bitmap=Bitmap.createBitmap(1080,720,Bitmap.Config.ARGB_8888)
     val canvas=Canvas(bitmap)
     canvas.drawColor(0xff101113.toInt())
@@ -46,15 +47,15 @@ fun share(c:Context,r:Result) {
         paint.typeface=if(size>44)c.resources.getFont(R.font.manrope) else Typeface.MONOSPACE
         canvas.drawText(text,x.toFloat(),y.toFloat(),paint)
     }
-    label("VELOCITY   /   TEST",70,104,40,0xffc2fb39.toInt())
+    label("VELOCITY   /   TEST",70,104,40,0xffff6542.toInt())
     label(r.transport,810,104,32)
     listOf(r.down,r.up).forEachIndexed { i,t->
         val x=70+i*500
         label(if(i==0) "DOWNLOAD" else "UPLOAD",x,225,30,Color.LTGRAY)
         label(t.rate.f(),x,345,if(t.rate.f().length>6)76 else 95)
-        label("Mbps",x,405,34,0xffc2fb39.toInt())
+        label("Mbps",x,405,34,0xffff6542.toInt())
         paint.strokeWidth=6f
-        paint.color=if(i==0)0xffc2fb39.toInt() else Color.WHITE
+        paint.color=if(i==0)0xffff6542.toInt() else Color.WHITE
         val samples=t.samples
         for(j in 1..samples.lastIndex) {
             fun y(k:Int)=540f-80f*(samples[k]/samples.max().coerceAtLeast(.001)).toFloat()
@@ -65,7 +66,8 @@ fun share(c:Context,r:Result) {
     label("Idle ${r.ping.ms()}    ·    Jitter ${r.jitter.ms()}    ·    ${java.text.DateFormat.getDateInstance().format(Date(r.time))}",70,645,32)
     val file=File(File(c.cacheDir,"cards").apply { mkdirs() },"velocity.png")
     file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
-    val uri=FileProvider.getUriForFile(c,"dev.velocity.share",file)
+    FileProvider.getUriForFile(c,"dev.velocity.share",file)
+    }
     c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("image/png")
         .putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),"Share result"))
 }

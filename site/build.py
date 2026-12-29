@@ -38,14 +38,14 @@ with zipfile.ZipFile('build/Velocity-screens.zip','w') as archive:
 priority = ['speed','sample-download','sample-upload','sample-completed','gaming','sample-gaming-live',
     'sample-gaming-result','stability','sample-monitor','disconnected','sample-coverage','network',
     'sample-wifi-network','sample-cellular','empty','sample-analytics','sample-history-detail','settings']
-names = [p.stem[5:] for p in captures if p.stem.startswith('OLED-')]
+names = [p.stem[5:] for p in captures if p.stem.startswith('Dark-')]
 assert all(name in names for name in priority)
 ordered = priority + sorted(set(names)-set(priority))
 rows = []
 for name in ordered:
     title = name.removeprefix('sample-').replace('wifi','Wi-Fi').replace('-', ' ').title()
     sample = ' · Sample data' if name.startswith('sample-') else ''
-    images = ''.join(f'<a href="screens/{t}-{name}.png"><img alt="{t} {title}" loading="lazy" src="screens/{t}-{name}.png"><span>{t}</span></a>' for t in ['OLED','Light'])
+    images = ''.join(f'<a href="screens/{t}-{name}.png"><img alt="{t} {title}" loading="lazy" src="screens/{t}-{name}.png"><span>{t}</span></a>' for t in ['Dark','Light'])
     rows.append(f'<article><h2>{title}<small>{sample}</small></h2><div>{images}</div></article>')
 html = Path('site/gallery.html').read_text().replace('<!-- screens -->',''.join(rows))
 (out/'gallery.html').write_text(html)

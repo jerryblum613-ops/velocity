@@ -16,6 +16,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.*
 
 import android.os.Bundle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.selection.toggleable
+import kotlinx.coroutines.flow.drop
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,7 +53,7 @@ class MainActivity:ComponentActivity() {
     val context=LocalContext.current
     val prefs=model.prefs
     fun pref(key:String,default:String)=mutableStateOf(prefs.getString(key,default)!!)
-    var theme by remember { pref("theme","OLED") }
+    var theme by remember { mutableStateOf(prefs.getString("theme","Dark")!!.replace("OLED","Dark")) }
     var unit by remember { pref("unit","Mbps") }
     var server by remember { pref("server",EDGE) }
     var low by remember { mutableStateOf(prefs.getBoolean("low",false)) }
@@ -62,8 +65,9 @@ class MainActivity:ComponentActivity() {
             .putBoolean("low",low).putBoolean("motion",reduced).putBoolean("save",save)
             .putBoolean("monitor",monitor).apply()
     }
-    val dark=theme=="OLED" || (theme=="Dynamic" && isSystemInDarkTheme())
-    val colors=palette(theme)
+    val dark=theme=="Dark" || (theme=="Dynamic" && isSystemInDarkTheme())
+    val off=systemReduced() || reduced
+    val colors=themeTransition(palette(theme),off)
     SideEffect {
         val window=(context as? android.app.Activity)?.window
         if(window!=null) androidx.core.view.WindowCompat.getInsetsController(window,window.decorView).apply {
@@ -72,39 +76,46 @@ class MainActivity:ComponentActivity() {
         }
     }
     var tab by rememberSaveable(home) { mutableIntStateOf(0) }
-    var link by remember { mutableStateOf(Link()) }
+    var link by remember { mutableStateOf(Link("Checking")) }
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     var signals by remember { mutableStateOf(listOf<Double>()) }
     var changes by remember { mutableStateOf(listOf<String>()) }
     var mode by rememberSaveable(home) { mutableStateOf("Speed") }
     val walking=tab==0 && mode=="Wi-Fi"
-    val running by model.running.collectAsState()
-    val result by model.result.collectAsState()
-    val live by model.live.collectAsState()
-    val history by model.results.collectAsState()
+    val running by model.running.collectAsStateWithLifecycle()
+    val result by model.result.collectAsStateWithLifecycle()
     val haptics=LocalHapticFeedback.current
-    LaunchedEffect(tab,monitor,walking,lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while(isActive) {
-                val fresh=withContext(Dispatchers.IO) { runCatching { context.link() }.getOrDefault(Link()) }
-                if(fresh.name!=link.name || fresh.kind!=link.kind) signals=emptyList()
-                link=fresh
-                val radio=fresh.info["Radio"] ?: fresh.kind
-                if(changes.lastOrNull()!=radio) changes=(changes+radio).takeLast(8)
-                if(tab==1 || monitor || walking) fresh.dbm?.let { signals=(signals+it.toDouble()).takeLast(120) }
-                delay(if(walking) 1000L else if(tab==1 || monitor) 3000L else 8000L)
-            }
+    val quiet by rememberUpdatedState(off)
+    val snackbar=remember {SnackbarHostState()}
+    val scope=rememberCoroutineScope()
+    ObserveConnection(tab,walking,monitor,model) { fresh ->
+        if(fresh.name!=link.name || fresh.kind!=link.kind) signals=emptyList()
+        link=fresh
+        val radio=fresh.info["Radio"] ?: fresh.kind
+        if(changes.lastOrNull()!=radio) changes=(changes+radio).takeLast(8)
+        if(tab==1 || monitor || walking) fresh.dbm?.let { signals=(signals+it.toDouble()).takeLast(120) }
+    }
+    LaunchedEffect(model) {
+        launch {model.result.drop(1).collect { if(it!=null && !quiet) haptics.performHapticFeedback(HapticFeedbackType.LongPress) }}
+        model.notice.collect { if(it.isNotEmpty()){snackbar.showSnackbar(it);model.notice.compareAndSet(it,"")} }
+    }
+    LaunchedEffect(home) {if(running) mode=if(model.gaming.value)"Gaming" else "Speed"}
+    val scrolls=List(4) { rememberScrollState() }
+    fun top(i:Int){scope.launch { if(off)scrolls[i].scrollTo(0) else scrolls[i].animateScrollTo(0) }}
+    BackHandler(tab!=0 || running || result!=null || mode!="Speed" || scrolls[0].value>0) {
+        when {
+            tab!=0 -> tab=0
+            running -> model.cancel()
+            scrolls[0].value>0 -> top(0)
+            result!=null && mode in modes.take(2) -> {model.result.value=null;model.live.value=Live()}
+            else -> mode="Speed"
         }
     }
-    LaunchedEffect(result) { if(result!=null && !reduced) haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
-
-    BackHandler(tab!=0) { tab=0 }
-    val scrolls=List(4) { rememberScrollState() }
 
     MaterialTheme(colorScheme=colors) {
-        CompositionLocalProvider(LocalUnits provides unit,MotionOff provides reduced,Night provides dark) {
-            Scaffold(bottomBar={ Dock(tab){tab=it} }) { insets ->
-                val enter=remember(tab,mode){Animatable(if(reduced)1f else 0f)}
+        CompositionLocalProvider(LocalUnits provides unit,LocalMotionOff provides off,LocalNight provides dark) {
+            Scaffold(snackbarHost={SnackbarHost(snackbar)},bottomBar={ Dock(tab){if(tab==it)top(it);tab=it} }) { insets ->
+                val enter=remember(tab,off){Animatable(if(off)1f else .65f)}
                 LaunchedEffect(enter){enter.animateTo(1f,tween(170))}
                 Column(Modifier.padding(insets).fillMaxSize().wrapContentWidth().widthIn(max=850.dp)
                     .fillMaxWidth().verticalScroll(scrolls[tab]).padding(horizontal=20.dp).padding(bottom=24.dp)) {
@@ -113,17 +124,20 @@ class MainActivity:ComponentActivity() {
                     when(tab) {
                         0->{
                             ModeBar(mode,running) {
-                                mode=it
-                                if(!reduced) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                mode=it;top(0)
+                                if(!off) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
                             when(mode) {
-                                "Wi-Fi" -> Coverage(link,signals,reduced)
-                                "Stability" -> Stability(server,reduced)
-                                else -> Everyday(mode,link,live,result,running,low,reduced,model,server,save)
+                                "Wi-Fi" -> Coverage(link,signals,off)
+                                "Stability" -> Stability(server,off)
+                                else -> key(mode) {
+                                    val live by model.live.collectAsStateWithLifecycle()
+                                    Everyday(mode,link,live,result,running,low,off,model,server,save){ top(0) }
+                                }
                             }
                         }
                         1->NetworkPage(link,signals,changes)
-                        2->History(history) {mode="Speed";tab=0}
+                        2->History(model.results.collectAsStateWithLifecycle().value) {if(!running)mode="Speed";tab=0;top(0)}
                         3->{
                             Heading("Appearance")
                             Appearance(theme){theme=it}
@@ -141,9 +155,9 @@ class MainActivity:ComponentActivity() {
                             if(confirm) AlertDialog({confirm=false},title={Text("Erase all saved tests?")},
                                 confirmButton={TextButton({model.clear();confirm=false}){Text("Erase")}},
                                 dismissButton={TextButton({confirm=false}){Text("Cancel")}})
-                            Fold("Download time calculator") { Calculator(result?.down?.rate?:history.firstOrNull()?.down?.rate) }
+                            Fold("Download time calculator") { Calculator(result?.down?.rate?:model.latest.collectAsStateWithLifecycle().value?.down?.rate) }
                             Fold("Typeface license") { Note(remember { context.resources.openRawResource(R.raw.manrope_license).bufferedReader().use { it.readText() } }) }
-                            Space();Tech("VELOCITY   2.0.0    /    ANDROID 12+")
+                            Space();Tech("VELOCITY   3.0.0    /    ANDROID 12+")
                         }
                         }
                     }
@@ -153,9 +167,9 @@ class MainActivity:ComponentActivity() {
     }
 }
 @Composable fun Toggle(title:String,on:Boolean,change:(Boolean)->Unit) {
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().toggleable(on,role=Role.Switch,onValueChange=change),verticalAlignment=Alignment.CenterVertically) {
         Text(title,Modifier.weight(1f),fontFamily=Display,fontSize=16.sp)
-        Switch(on,change,Modifier.semantics { contentDescription=title },colors=SwitchDefaults.colors(checkedTrackColor=Lime,checkedThumbColor=Carbon,uncheckedTrackColor=panel,uncheckedBorderColor=muted))
+        Switch(on,null,Modifier,colors=SwitchDefaults.colors(checkedTrackColor=tint,checkedThumbColor=Carbon,uncheckedTrackColor=panel,uncheckedBorderColor=muted))
     }
 }
 @Composable fun Server(server:String,select:(String)->Unit) {
@@ -170,6 +184,7 @@ class MainActivity:ComponentActivity() {
     if(custom) {
         OutlinedTextField(draft,{draft=it},label={Text("Authorized HTTPS origin")},singleLine=true)
         val valid=runCatching { endpoint(draft) }.getOrNull()
+        if(valid==null && draft.isNotBlank())Note("Enter an HTTPS origin without a path or query.")
         TextButton({valid?.let(select)},enabled=valid!=null) { Text("Use compatible server") }
     }
 }
@@ -185,7 +200,7 @@ class MainActivity:ComponentActivity() {
 @Composable fun Appearance(theme:String,select:(String)->Unit) {
     val tap=pulse()
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-        listOf("OLED","Light","Dynamic").forEach { name->
+        listOf("Dark","Light","Dynamic").forEach { name->
             val active=theme==name
             val scheme=palette(name)
             val bg=scheme.background

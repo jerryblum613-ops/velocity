@@ -1,4 +1,4 @@
-# Velocity 2.0
+# Velocity 3.0
 
 Native Kotlin and Jetpack Compose network diagnostics for Android 12+.
 
@@ -10,7 +10,7 @@ History saves Speed and Gaming runs. Stability and the Wi-Fi grid are temporary 
 
 ## Visual review
 
-[Browse the full-resolution OLED and Light gallery](https://velocity-android-speed-test.extraordinarylotus3.chatgpt.site/gallery.html). The speed dial uses a logarithmic scale, with the numeric rate displayed in the selected unit. The stability timeline shows one segment per HTTP probe. Missing samples leave gaps in the graph. History supports tapping or dragging on the chart, with accessibility progress actions for changing the selection.
+[Browse the full-resolution Dark and Light gallery](https://velocity-android-speed-test.extraordinarylotus3.chatgpt.site/gallery.html). The speed dial uses a logarithmic scale, with the numeric rate displayed in the selected unit. The stability timeline shows one segment per HTTP probe. Missing samples leave gaps in the graph. History supports tapping or dragging on the chart, with accessibility progress actions for changing the selection.
 
 GalleryTest renders 432 × 960 dp at 3× using Android 14 Robolectric. The JVM-only fixtures are labeled as sample data. The test suite also checks compact phones and a tablet. Run the full tests before rendering the download site. If captures have been cleared, add `--rerun-tasks` to regenerate them. The screenshot archive is attached to each tagged release. These renders cannot establish device frame rates or real-world network accuracy.
 
@@ -47,7 +47,7 @@ Replace the hostname with your own DNS name and choose Settings → Test server 
 
 ## Release
 
-Configure Pages to use GitHub Actions. Update versionCode and versionName together, then push a matching vX.Y.Z tag. The Android workflow tests, runs lint, verifies the debug APK, creates a release with SHA-256 and JSON metadata, and deploys the generated site. Set the Pages environment to permit version tags. To render locally, run `python3 site/build.py Velocity-debug.apk v2.0.0 jerryblum613-ops/velocity` from the root with the verified APK. Output is under build/site.
+Configure Pages to use GitHub Actions. Update versionCode and versionName together, then push a matching vX.Y.Z tag. The Android workflow tests, runs lint, verifies the debug APK, creates a release with SHA-256 and JSON metadata, and deploys the generated site. Set the Pages environment to permit version tags. To render locally, run `python3 site/build.py Velocity-debug.apk v3.0.0 jerryblum613-ops/velocity` from the root with the verified APK. Output is under build/site.
 
 ## Privacy
 
@@ -56,3 +56,11 @@ No login or analytics SDK. The selected server sees the client IP and traffic. D
 ## Website verification
 
 Run `python3 site/verify.py build/site` after publication to compare the link in the generated HTML to the hosted release, or pass the HTTPS site root as the argument. The independent static website also checks GitHub’s latest release metadata when loaded, retaining the embedded download if the API is unavailable. The APK name and repository are validated before switching the link.
+
+## Interaction review
+
+On a disposable Android 14 emulator, run `./gradlew assembleDebug` and `python3 .github/device.py` with adb on PATH. This changes the emulator's connectivity, size and density. Recreate the emulator afterwards. The device workflow follows this path and uploads screenshots, a recording, launch timing, crash logs and frame statistics. The test contacts the configured measurement endpoint in low-data mode. Check the outcome screenshot for service availability. Timing on a virtualized debug build cannot predict flagship refresh rates.
+
+For a manual pass, start Speed and immediately stop. Check that no record appears, then repeat while changing networks. Scrub a completed chart horizontally, pinch to zoom, reset the range, then scroll vertically from inside the graph. In History select two rows and open and dismiss a detail sheet. Check TalkBack progress actions. Toggle Reduce motion, switch themes and repeat with Android animator scale disabled. Deny optional permissions and confirm the rest of Network works. Validate physical haptics, Wi-Fi roaming and radio permissions on hardware.
+
+Local insight comparisons use previous Speed results with the same visible network name, transport and server. A record requires three earlier results within seven days. The monthly baseline needs at least three earlier runs. Different access points can share a name. Estimates describe only the tested route.

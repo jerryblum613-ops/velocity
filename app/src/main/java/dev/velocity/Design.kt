@@ -34,33 +34,39 @@ fun Double?.ms()=this?.let { it.f()+" ms" } ?: "Unavailable"
 fun Double?.speed(unit:String)=this?.let { (it/when(unit){"MB/s"->8.0;"Gbps"->1000.0;else->1.0})
     .let { n->if(unit=="Gbps") "%.3f".format(Locale.US,n) else n.f() } } ?: "—"
 
-val Lime=Color(0xffc2fb39)
-val Carbon=Color(0xff10120d)
-val Paper=Color(0xfff7f6ef)
-val MotionOff=compositionLocalOf { false }
-val Night=compositionLocalOf { true }
+val Coral=Color(0xffFF6542)
+val Ember=Color(0xffD94B28)
+val Carbon=Color(0xff101113)
+val Paper=Color(0xffF5F3EF)
+val LocalMotionOff=compositionLocalOf { false }
+val LocalNight=compositionLocalOf { true }
 val hair @Composable get()=ink.copy(alpha=.135f)
 val surface @Composable get()=MaterialTheme.colorScheme.background
 val mono=FontFamily.Monospace
+val accentText @Composable get()=if(LocalNight.current) Coral else Color(0xffa63419)
+val errorInk @Composable get()=if(LocalNight.current)Color(0xffff8987) else Color(0xffaa2030)
+
 @Composable fun palette(theme:String):ColorScheme {
-    if(theme=="Dynamic") return if(isSystemInDarkTheme()) dynamicDarkColorScheme(LocalContext.current)
-        else dynamicLightColorScheme(LocalContext.current)
-    val dark=theme=="OLED"
-    val accent=if(dark)Lime else Color(0xff466800)
-    val fill=if(dark)Color(0xff252f13) else Color(0xffdfecbd)
-    val text=if(dark) Color(0xfff6f7f0) else Carbon
-    val bg=if(dark) Color.Black else Paper
-    val tile=if(dark) Color(0xff181a19) else Color(0xffe9e9e0)
-    return (if(dark) darkColorScheme() else lightColorScheme()).copy(
-        primary=accent,onPrimary=bg,secondary=accent,onSecondary=bg,primaryContainer=fill,
-        onPrimaryContainer=accent,secondaryContainer=fill,onSecondaryContainer=accent,
+    val dynamic=theme=="Dynamic"
+    val dark=theme=="Dark" || (dynamic && isSystemInDarkTheme())
+    val defaults=if(dynamic) {
+        if(dark) dynamicDarkColorScheme(LocalContext.current) else dynamicLightColorScheme(LocalContext.current)
+    } else if(dark) darkColorScheme() else lightColorScheme()
+    val accent=if(dark) Coral else Ember
+    val fill=if(dark)Color(0xff40231e) else Color(0xffffdcd1)
+    val text=if(dark)Color(0xfff5f5f7) else Color(0xff171719)
+    val bg=if(dynamic)defaults.background else if(dark)Carbon else Paper
+    val tile=if(dynamic)defaults.surfaceContainer else if(dark)Color(0xff202124) else Color.White
+    return defaults.copy(primary=accent,onPrimary=Color.Black,secondary=accent,onSecondary=Color.Black,
+        primaryContainer=fill,onPrimaryContainer=text,secondaryContainer=fill,onSecondaryContainer=text,
         background=bg,surface=bg,onBackground=text,onSurface=text,surfaceContainer=tile,
-        surfaceContainerHighest=tile,surfaceVariant=tile,outline=text.copy(.52f),
-        onSurfaceVariant=if(dark) Color(0xffa4a9a1) else Color(0xff585e53))
+        surfaceContainerLow=tile,surfaceContainerHigh=tile,surfaceContainerHighest=tile,
+        surfaceVariant=tile,outline=text.copy(.52f),outlineVariant=text.copy(.20f),surfaceTint=accent,
+        onSurfaceVariant=if(dark)Color(0xff9b9ba3) else Color(0xff68686f))
 }
 
 @Composable fun Tech(label:String,color:Color=muted,size:Int=12) {
-    Text(label,fontFamily=mono,fontSize=size.sp,lineHeight=(size+5).sp,letterSpacing=.5.sp,color=color)
+    Text(label,fontFamily=mono,fontSize=size.sp,lineHeight=(size+5).sp,letterSpacing=.5.sp,color=if(color==tint)accentText else color)
 }
 @Composable fun Heading(label:String) {
     Text(label,Modifier.padding(top=20.dp,bottom=10.dp),fontFamily=Display,fontSize=23.sp,
@@ -70,22 +76,22 @@ val mono=FontFamily.Monospace
 @Composable fun Space(n:Int=16)=Spacer(Modifier.height(n.dp))
 @Composable fun Rule()=HorizontalDivider(color=hair)
 @Composable fun Line(key:String,value:String) {
-    Row(Modifier.fillMaxWidth().padding(vertical=9.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth().copyValue(key,value).padding(vertical=9.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
         Text(key,Modifier.weight(1f),color=muted,fontSize=15.sp)
         Text(value,Modifier.weight(1.4f),fontFamily=mono,fontSize=14.sp,lineHeight=20.sp,textAlign=TextAlign.End)
     }
 }
 @Composable fun pulse():()->Unit {
     val h=LocalHapticFeedback.current
-    val off=MotionOff.current
+    val off=LocalMotionOff.current
     return { if(!off)h.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
 }
 @Composable fun easing(target:Float,label:String):State<Float> =
-    animateFloatAsState(target,if(MotionOff.current)snap() else spring(.85f,220f),label=label)
+    animateFloatAsState(target,if(LocalMotionOff.current)snap() else spring(.86f,390f),label=label)
 
 @Composable fun Chips(values:List<String>,selected:String,onSelect:(String)->Unit) {
     val tap=pulse()
-    val off=MotionOff.current
+    val off=LocalMotionOff.current
     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
         values.forEach { label->
             val active=selected==label

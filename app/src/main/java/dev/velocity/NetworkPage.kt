@@ -37,13 +37,15 @@ suspend fun lookup():Double?=withTimeoutOrNull(5000L) {
     }
 }
 @Composable fun NetworkPage(link:Link,signals:List<Double>,changes:List<String>) {
-    var message by remember { mutableStateOf("") }
+    val context=LocalContext.current
+    var message by remember(link.kind) { mutableStateOf("") }
     val request=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        message=if(it.values.all { granted -> granted }) "Updating details…" else "Restricted fields remain hidden. Testing still works."
+        message=if(it.isNotEmpty() && it.values.all { granted -> granted }) "Access granted. Available fields refresh automatically." else "Restricted fields remain hidden. Testing still works."
     }
     val wifi=link.kind=="Wi-Fi"
     Identity(link)
-    if(!link.validated) Note("Android hasn’t confirmed internet access. Check the connection or sign in to the network.")
+    if(link.kind=="Offline") IssueLine(Problem.OFFLINE)
+    else if(!link.validated) Note("Android hasn’t confirmed internet access. Check the connection or sign in to the network.")
     if(wifi || link.kind=="Cellular") {
         if(wifi) PairStats("Standard",link.info["Standard"]?:"—","Link rate",link.info["Link"]?:"—")
         else PairStats("Operator",link.info["Operator"]?:"—","Radio",link.info["Radio"]?:"—")
@@ -60,6 +62,10 @@ suspend fun lookup():Double?=withTimeoutOrNull(5000L) {
         TextButton({ request.launch(if(wifi) arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION)
             else arrayOf(Manifest.permission.READ_PHONE_STATE)) }) { Text(if(wifi)"Allow Wi-Fi details" else "Allow radio details") }
         if(message.isNotEmpty()) Note(message)
+        if(message.startsWith("Restricted")) TextButton({
+            context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:"+context.packageName)))
+        }) { Text("Review app permissions",color=accentText) }
         }
     }
     if(changes.size>1) Line("Recent paths",changes.joinToString(" → "))

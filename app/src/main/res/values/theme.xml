@@ -1,0 +1,8 @@
+<resources>
+    <color name="splash">#F5F3EF</color>
+    <style name="VelocityTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowSplashScreenBackground">@color/splash</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/logo</item>
+        <item name="android:windowBackground">@color/splash</item>
+    </style>
+</resources>

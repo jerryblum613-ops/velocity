@@ -31,7 +31,7 @@ import kotlin.math.*
 @Composable fun EmptyArt(wifi:Boolean) {
     val fore=ink
     val back=surface
-    val accent=if(Night.current)Lime else tint
+    val accent=tint
     Canvas(Modifier.fillMaxWidth().height(if(wifi)255.dp else 284.dp).padding(vertical=8.dp)){
         val s=min(size.width,size.height)/200
         for(i in -24..24)for(j in -13..13){
@@ -103,7 +103,7 @@ import kotlin.math.*
     }
 }
 @Composable fun Identity(link:Link) {
-    val off=MotionOff.current
+    val off=LocalMotionOff.current
     Crossfade(link.name,animationSpec=if(off)snap() else tween(180),label="path") {name->
         Column {
             Space(9)
@@ -127,7 +127,7 @@ import kotlin.math.*
     val pct=if(readings.isNotEmpty())"%.1f".format(java.util.Locale.US,100.0*valid.size/readings.size) else "—"
     val accent=tint
     val empty=ink.copy(.14f)
-    val err=if(Night.current)Color(0xffff906c) else Color(0xffa63211)
+    val err=errorInk
     Space(10)
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
         Column(Modifier.weight(1f)){ Tech("RESPONSES");BigValue(pct,"%",65) }

@@ -59,7 +59,7 @@ class GalleryTest {
     }
     @Test fun allScreens() {
         fun tap(label:String) {ui.onNodeWithText(label).performClick();ui.waitForIdle()}
-        for(theme in listOf("OLED","Light")) {
+        for(theme in listOf("Dark","Light")) {
             tap("Settings");tap(theme)
             snap("$theme-settings")
             tap("Test");tap("Speed")
@@ -79,13 +79,13 @@ class GalleryTest {
             tap("Test")
         }
         val model=ViewModelProvider(ui.activity)[Model::class.java]
-        var theme by mutableStateOf("OLED")
+        var theme by mutableStateOf("Dark")
         var page by mutableStateOf("download")
         ui.runOnUiThread {
             ui.activity.setContent {
                 key(theme,page) {
                     MaterialTheme(colorScheme=palette(theme)) {
-                        CompositionLocalProvider(MotionOff provides true,Night provides (theme=="OLED")) {
+                        CompositionLocalProvider(LocalMotionOff provides true,LocalNight provides (theme=="Dark")) {
                             val tab=when(page){"analytics","history-detail","compare","technical"->2;"wifi-network","cellular"->1;else->0}
                             val mode=when(page){"gaming-result","gaming-live"->"Gaming";"coverage","map"->"Wi-Fi";"monitor"->"Stability";else->"Speed"}
                             val current=if(page=="cellular")Link("Cellular","Mobile",-88,mapOf("Operator" to "Mobile",
@@ -97,6 +97,12 @@ class GalleryTest {
                                     if(tab==0) ModeBar(mode,false){}
                                     when(page){
                                         "analytics"->History(history)
+                                        "connecting","slow","offline","cancelled","switched","timeout"->{
+                                            val issue=Problem.entries.firstOrNull {it.name.lowercase()==page}
+                                            Everyday(mode,if(page=="offline")Link() else link,
+                                                Live(issue?.title?:"Connecting",problem=issue,slow=page=="slow"),
+                                                null,issue==null,false,true,model,EDGE,true)
+                                        }
                                         "compare"->{Heading("Compare tests");ComparePair(history.take(2),"Mbps")}
                                         "technical"->Details(result)
                                         "map"->MapGrid(remember { mutableStateOf(intArrayOf(
@@ -128,14 +134,23 @@ class GalleryTest {
                 }
             }
         }
-        for(t in listOf("OLED","Light")) for(p in listOf("download","upload","completed","gaming-live","gaming-result",
-                "monitor","coverage","wifi-network","cellular","analytics","history-detail","technical","map","compare")) {
+        for(t in listOf("Dark","Light")) for(p in listOf("download","upload","completed","gaming-live","gaming-result",
+                "connecting","slow","offline","cancelled","switched","timeout","monitor","coverage","wifi-network","cellular","analytics","history-detail","technical","map","compare")) {
             ui.runOnUiThread {theme=t;page=p}
             if(p=="technical") {
                 tap("Technical details")
                 ui.onNodeWithText("Packet loss").performScrollTo()
             }
             snap("$t-sample-$p")
+            if(p=="analytics"){
+                val plot=ui.onNode(hasContentDescription("Download, range",substring=true))
+                plot.performTouchInput { swipeLeft() }
+                ui.waitForIdle()
+                snap("$t-sample-scrub")
+                plot.performTouchInput { pinch(centerLeft+androidx.compose.ui.geometry.Offset(width*.4f,0f),
+                    centerRight-androidx.compose.ui.geometry.Offset(width*.4f,0f),centerLeft,centerRight) }
+                ui.onNodeWithText("Reset zoom").assertExists().performClick()
+            }
         }
     }
 }

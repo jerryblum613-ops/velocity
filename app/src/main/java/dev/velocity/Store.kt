@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.*
 @Entity data class Record(@PrimaryKey val time:Long,val json:String)
 @Dao interface Tests {
     @Query("SELECT * FROM Record ORDER BY time DESC") fun all():Flow<List<Record>>
+    @Query("SELECT * FROM Record ORDER BY time DESC LIMIT 1") fun newest():Flow<Record?>
     @Insert suspend fun add(item:Record)
     @Query("DELETE FROM Record") suspend fun clear()
 }
@@ -20,47 +21,109 @@ val gson=Gson()
 class Model(val app:Application):AndroidViewModel(app) {
     val prefs=app.getSharedPreferences("velocity",0)
     private val db=Room.databaseBuilder(app,Archive::class.java,"results.db").build()
-    val results=db.tests().all().map { rows -> rows.map { gson.fromJson(it.json,Result::class.java) } }
-        .flowOn(Dispatchers.IO).stateIn(viewModelScope,SharingStarted.Eagerly,emptyList())
+    private val cache=mutableMapOf<Long,Result>()
+    val results=db.tests().all().map { rows ->
+        cache.keys.retainAll(rows.mapTo(hashSetOf()){it.time})
+        rows.mapNotNull { row -> cache[row.time] ?: runCatching {
+            gson.fromJson(row.json,Result::class.java).also { cache[row.time]=it }
+        }.getOrNull() }
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),emptyList())
+    val latest=db.tests().newest().map {row->row?.let {gson.fromJson(it.json,Result::class.java)}}
+        .flowOn(Dispatchers.IO).stateIn(viewModelScope,SharingStarted.WhileSubscribed(5000),null)
     val live=MutableStateFlow(Live())
     val running=MutableStateFlow(false)
     val result=MutableStateFlow<Result?>(null)
+    val notice=MutableStateFlow("")
+    val gaming=MutableStateFlow(false)
     private var engine:Engine?=null
     private var job:Job?=null
+    private var network:android.net.Network?=null
+    @Volatile private var sequence=0L
+
     fun clear() {
         viewModelScope.launch {
             db.tests().clear()
             result.value=null
+            if(!running.value)live.value=Live()
             widget(app,null)
+            notice.value="Saved results cleared"
         }
     }
-    fun cancel() {
+    fun networkChanged(current:android.net.Network?) {
+        if(running.value && network!=null && current!=network)
+            cancel(if(current==null)Problem.OFFLINE else Problem.SWITCHED)
+    }
+    fun cancel(reason:Problem=Problem.CANCELLED) {
+        if(!running.value)return
+        sequence++
+        val active=engine
+        engine=null
         job?.cancel()
-        engine?.stop()
+        running.value=false
+        live.value=Live(reason.title,problem=reason)
+        viewModelScope.launch(Dispatchers.IO){active?.stop()}
     }
     fun start(server:String,low:Boolean,save:Boolean,gaming:Boolean) {
-        if(running.value) return
+        if(running.value)return
+        val ticket=++sequence
+        this.gaming.value=gaming
+        network=app.manager().activeNetwork
         running.value=true
         result.value=null
+        notice.value=""
+        live.value=Live("Connecting")
         job=viewModelScope.launch {
-            val net=app.manager().activeNetwork
+            val net=network
+            val watchdog=launch {
+                var last=live.value.bytes
+                var lastPhase=live.value.phase
+                while(isActive){
+                    delay(3500)
+                    val state=live.value
+                    if(ticket==sequence && state.bytes==last && state.phase==lastPhase && state.phase!="Idle latency")
+                        live.compareAndSet(state,state.copy(slow=true))
+                    last=state.bytes
+                    lastPhase=state.phase
+                }
+            }
             try {
-                if(net==null) throw java.io.IOException("Offline • connect to a network")
-                val link=app.link()
-                val test=Engine(server,low,{ app.manager().activeNetwork==net },gaming) { live.value=it }
+                if(net==null)throw java.io.IOException()
+                val link=withContext(Dispatchers.IO){app.link()}
+                val test=Engine(server,low,{app.manager().activeNetwork==net},gaming) { update ->
+                    if(ticket==sequence)live.update { previous ->
+                        if(ticket!=sequence) previous else update.copy(slow=previous.slow &&
+                            previous.bytes==update.bytes && previous.phase==update.phase)
+                    }
+                }
                 engine=test
                 val r=test.run(link.name,link.kind=="Cellular").copy(transport=link.kind,gaming=gaming)
-                if(save) {
-                    db.tests().add(Record(r.time,gson.toJson(r)))
-                    widget(app,r)
-                }
+                ensureActive()
+                if(ticket!=sequence)return@launch
                 result.value=r
                 live.value=Live("Complete",r.down.rate,r.down.samples,1f,r.down.rate,r.ping,r.bytes)
+                running.value=false
+                watchdog.cancel()
+                if(save) {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            db.tests().add(Record(r.time,gson.toJson(r)))
+                            widget(app,r)
+                        }
+                    } catch(e:Exception) {
+                        if(isActive && ticket==sequence)notice.value="Test complete. Check History before leaving this result."
+                    }
+                }
             } catch(e:Exception) {
-                live.value=Live(if(!isActive || e is CancellationException) "Test stopped"
-                    else e.message?.take(100) ?: "Test interrupted")
-            } finally { running.value=false; engine=null }
+                if(ticket==sequence && isActive) {
+                    val now=app.manager().activeNetwork
+                    val issue=failureFor(e,now!=null,now!=net)
+                    live.value=Live(issue.title,problem=issue)
+                }
+            } finally {
+                watchdog.cancel()
+                if(ticket==sequence){running.value=false;engine=null;network=null}
+            }
         }
     }
-    override fun onCleared() { cancel(); db.close() }
+    override fun onCleared() { job?.cancel();engine?.stop();db.close() }
 }

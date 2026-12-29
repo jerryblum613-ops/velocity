@@ -39,18 +39,7 @@ fun Result.advice()=buildList {
     val c=LocalContext.current
     val unit=LocalUnits.current
 
-    val good=uses.count { r.reason(it)=="Good fit" }
-    Heading(when {
-        r.jitter>25 -> "Uneven response times"
-        r.ping>100 -> "Slow response times"
-        r.gaming && r.ping>60 -> "Noticeable game delay possible"
-        r.gaming && r.jitter>15 -> "Timing may vary in play"
-        (r.penalty()?:0.0)>50 -> "Delay rises under load"
-        r.gaming -> "Responsive test path"
-        good==8 -> "Ready for demanding tasks"
-        r.down.rate>=25 && r.up.rate>=5 -> "Good for everyday use"
-        else -> "Limited capacity"
-    })
+    Space(16)
     Note("Estimates for this test path. Actual services, devices and competing traffic can change performance.")
     if(showTiming) {
     PairStats("Idle latency",r.ping.ms(),"Jitter",r.jitter.ms())
@@ -82,7 +71,15 @@ fun Result.advice()=buildList {
         Note("Jitter is the mean absolute change between consecutive probes. Bufferbloat uses the largest available loaded median minus idle. Rates include request time. Upload samples count completed requests, so peaks can be bursty. Short tests may miss loaded probes. Protocol overhead is excluded from payload.")
     }
     Rule()
-    TextButton({share(c,r)},Modifier.fillMaxWidth()) { Mark(19,tint,20);Text("  Share result card",fontFamily=Display,fontSize=17.sp) }
+    val scope=rememberCoroutineScope()
+    var preparing by remember { mutableStateOf(false) }
+    TextButton({scope.launch {
+        preparing=true
+        try {share(c,r)} catch(e:Exception) {
+            ensureActive()
+            android.widget.Toast.makeText(c,"Couldn’t share this result. Try again.",0).show()
+        } finally {preparing=false}
+    }},enabled=!preparing,modifier=Modifier.fillMaxWidth()) { Mark(19,tint,20);Text("  Share result card",fontFamily=Display,fontSize=17.sp) }
 }
 @Composable fun Calculator(measured:Double?) {
 

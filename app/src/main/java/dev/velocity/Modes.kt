@@ -27,16 +27,17 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.*
 import kotlin.math.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 val modes=listOf("Speed","Gaming","Stability","Wi-Fi")
 val tabs=listOf("Test","Network","History","Settings")
 
 @Composable fun Masthead(tab:Int,link:Link) {
     Row(Modifier.fillMaxWidth().padding(top=17.dp,bottom=18.dp),verticalAlignment=Alignment.CenterVertically) {
-        if(tab==0){Mark(4,if(Night.current)Lime else ink,36);Spacer(Modifier.width(8.dp))}
+        if(tab==0){Mark(4,tint,36);Spacer(Modifier.width(8.dp))}
         Text(if(tab==0)"Velocity" else tabs[tab],fontFamily=Display,fontSize=if(tab==0)32.sp else 37.sp,letterSpacing=(-1.9).sp)
         Spacer(Modifier.weight(1f))
-        val off=MotionOff.current
+        val off=LocalMotionOff.current
         Crossfade(link.kind,animationSpec=if(off)snap() else tween(200),label="connection"){kind->
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 Mark(when(kind){"Wi-Fi"->7;"Cellular"->18;else->12},if(link.validated)tint else muted,19)
@@ -47,7 +48,7 @@ val tabs=listOf("Test","Network","History","Settings")
 }
 @Composable fun Dock(tab:Int,select:(Int)->Unit) {
     val tap=pulse()
-    val off=MotionOff.current
+    val off=LocalMotionOff.current
     Column(Modifier.background(surface).navigationBarsPadding()) {
         Rule()
         Row(Modifier.fillMaxWidth().heightIn(min=75.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -69,27 +70,31 @@ val tabs=listOf("Test","Network","History","Settings")
 }
 @Composable fun ModeBar(mode:String,locked:Boolean,select:(String)->Unit) {
     val icons=listOf(0,5,6,7)
-    val off=MotionOff.current
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(panel).padding(4.dp)) {
+    val cursor=easing(modes.indexOf(mode).toFloat(),"mode")
+    val selectedColor=surface
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(panel).padding(4.dp)) {
+        Box(Modifier.matchParentSize().wrapContentWidth(Alignment.Start).fillMaxWidth(.25f)
+            .graphicsLayer {translationX=size.width*cursor.value}.background(selectedColor,RoundedCornerShape(14.dp)))
+        Row {
         modes.forEachIndexed { i,name ->
             val current=mode==name
-            val fill by animateColorAsState(if(current)ink else panel,if(off)snap() else tween(190),label="mode")
-            val color=if(current)surface else muted
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(fill)
-                .selectable(current,enabled=!locked,role=Role.Tab,onClick={select(name)}).padding(vertical=9.dp),
+            val color=if(current)ink else muted
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                .selectable(current,enabled=!locked,role=Role.Tab,onClick={if(!current)select(name)}).padding(vertical=9.dp),
                 horizontalAlignment=Alignment.CenterHorizontally) {
-                Mark(icons[i],color,22)
+                Mark(icons[i],if(current)tint else color,22)
                 Space(3)
                 Text(name,fontFamily=Display,fontSize=14.sp,color=color,letterSpacing=(-.25).sp)
             }
         }
+    }
     }
     Space(14)
 }
 @Composable fun Fold(title:String,content:@Composable ColumnScope.()->Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val turn=easing(if(open)180f else 0f,"detail")
-    val off=MotionOff.current
+    val off=LocalMotionOff.current
     Rule()
     Column {
         Row(Modifier.fillMaxWidth().clickable(role=Role.Button) {open=!open}
@@ -106,13 +111,13 @@ val tabs=listOf("Test","Network","History","Settings")
 }
 @Composable fun Action(text:String,active:Boolean=false,enabled:Boolean=true,action:()->Unit) {
     val source=remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val scale=easing(if(pressed).965f else 1f,"press")
+    val off=LocalMotionOff.current
+    val fill by animateColorAsState(if(active || !enabled)panel else tint,if(off)snap() else tween(Motion.touch),label="action")
     val tap=pulse()
-    val color=if(active)ink else Carbon
-    Row(Modifier.graphicsLayer{scaleX=scale.value;scaleY=scale.value}.fillMaxWidth().heightIn(min=68.dp)
+    val color=if(active || !enabled)ink else Color.Black
+    Row(Modifier.press(source).fillMaxWidth().heightIn(min=68.dp)
         .clip(CutCornerShape(topStart=0.dp,topEnd=16.dp,bottomEnd=0.dp,bottomStart=16.dp))
-        .background(if(active || !enabled)panel else Lime)
+        .background(fill)
         .clickable(source,null,enabled=enabled,role=Role.Button) {tap();action()}
         .padding(horizontal=23.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically) {
         Text(text,Modifier.weight(1f),fontFamily=Display,fontSize=22.sp,letterSpacing=(-.7).sp,color=color)
@@ -120,7 +125,7 @@ val tabs=listOf("Test","Network","History","Settings")
             repeat(3){i->drawLine(color.copy(.16f+.14f*i),Offset(size.width*i/4,size.height),
                 Offset(size.width*(i+1)/4,0f),3.dp.toPx())}
         }
-        Mark(if(active)11 else 10,color,30)
+        Mark(if(active)11 else 10,if(active)tint else color,30)
     }
 }
 @Composable fun BigValue(value:String,unit:String,large:Int=75) {
@@ -148,6 +153,7 @@ val tabs=listOf("Test","Network","History","Settings")
     val jitter=idle.zipWithNext {a,b->abs(b-a)}.takeIf {it.isNotEmpty()}?.average()
     val rating=when {
         running -> state.phase
+        state.problem!=null -> state.phase
         r==null -> "Ready for 24 probes"
         r.jitter>15 -> "Uneven response"
         r.ping>60 -> "Delay likely"
@@ -156,7 +162,7 @@ val tabs=listOf("Test","Network","History","Settings")
     }
     Space(18)
     Tech("IDLE LATENCY")
-    BigValue(ping?.f()?:"—","ms",82)
+    AnimatedMetric(ping,"ms",{it.f()},82)
     Row(verticalAlignment=Alignment.CenterVertically) {Mark(5,tint,23);Spacer(Modifier.width(9.dp));Text(rating,fontFamily=Display,fontSize=18.sp)}
     Space(14)
     Column(Modifier.background(panel,RoundedCornerShape(16.dp)).padding(horizontal=15.dp,vertical=12.dp)) {
@@ -217,10 +223,14 @@ val tabs=listOf("Test","Network","History","Settings")
     }
 }
 @Composable fun Everyday(mode:String,link:Link,live:Live,result:Result?,running:Boolean,low:Boolean,
-                         reduced:Boolean,model:Model,server:String,save:Boolean) {
+                         reduced:Boolean,model:Model,server:String,save:Boolean,onStart:()->Unit={}) {
     val gaming=mode=="Gaming"
     val r=result?.takeIf {it.gaming==gaming}
-    val state=if(!running && r==null && live.phase=="Complete")Live() else live
+    val state=when {
+        !running && r==null && link.kind=="Offline" -> Live("Offline",problem=Problem.OFFLINE)
+        !running && r==null && (live.phase=="Complete" || live.problem==Problem.OFFLINE || model.gaming.value!=gaming) -> Live()
+        else -> live
+    }
     val selected=if(server==EDGE)"Cloudflare" else server.removePrefix("https://")
     val dial:@Composable ()->Unit={
         if(gaming) GamingPanel(state,r,running) else {
@@ -238,10 +248,12 @@ val tabs=listOf("Test","Network","History","Settings")
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
                     Tech("IDLE  "+(state.ping?.ms()?:"—"));Tech("${(state.bytes/1e6).f()} MB")
                 }
-            } else if(r==null && state.phase!="Ready") Text(state.phase,color=tint)
+                if(state.slow)Note("Still waiting for the server. You can stop at any time.")
+            } else if(r==null)state.problem?.let {IssueLine(it)}
+            else InsightBlock(r,model.results.collectAsStateWithLifecycle().value)
             Space(12)
-            Action(if(running)"Stop test" else if(r!=null)"Test again" else if(gaming)"Test gaming" else "Start test",running) {
-                if(running) model.cancel() else model.start(server,low,save,gaming)
+            Action(if(running)"Stop test" else if(r!=null)"Test again" else if(state.problem!=null && state.problem!=Problem.OFFLINE)"Try again" else if(gaming)"Test gaming" else "Start test",running,state.problem!=Problem.OFFLINE) {
+                if(running) model.cancel() else {model.start(server,low,save,gaming);onStart()}
             }
             if(!running && r==null) {
                 Space(17)
@@ -259,7 +271,7 @@ val tabs=listOf("Test","Network","History","Settings")
                 }
             }
             if(r==null && !running && link.name!=link.kind)Line("Network",link.name)
-            if(!running && r==null && link.kind=="Offline")Note("Connect to the internet to run this test.")
+
         }
     }
     BoxWithConstraints {
@@ -268,4 +280,19 @@ val tabs=listOf("Test","Network","History","Settings")
         } else Column {dial();controls()}
     }
     if(r!=null) Details(r,showTiming=!gaming)
+}
+
+@androidx.compose.ui.tooling.preview.Preview(widthDp=412,heightDp=890)
+@Composable private fun InstrumentPreview(){
+    MaterialTheme(colorScheme=palette("Dark")){
+        Surface {
+            Column(Modifier.fillMaxSize().padding(20.dp)){
+                Masthead(0,Link("Checking"))
+                ModeBar("Speed",false){}
+                SpeedPanel(Live(),null,true)
+                Readings(null,null)
+                Action("Start test"){}
+            }
+        }
+    }
 }

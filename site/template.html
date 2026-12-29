@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0b0b0c">
+<meta name="theme-color" content="#101113">
 <title>Velocity — Network speed test for Android</title>
 <meta name="description" content="Measure download speed, upload speed and latency under load. Explore signal quality and keep your network history on Android.">
 <style>
 *{box-sizing:border-box}
-:root{color-scheme:dark;--line:#ffffff25;--ice:#c2fb39;--grey:#bbbcc0}
-body{margin:0;background:#0b0b0c;color:#f7faff;font:17px/1.55 system-ui,sans-serif}
+:root{color-scheme:dark;--line:#ffffff25;--ice:#ff6542;--grey:#bbbcc0}
+body{margin:0;background:#101113;color:#f5f5f7;font:17px/1.55 system-ui,sans-serif}
 a{color:inherit;text-underline-offset:5px}
 .wrap{width:min(1180px,89%);margin:auto}
 header,nav,.brand,footer,.button,.label{display:flex;align-items:center}
@@ -30,8 +30,8 @@ h1{font-size:clamp(55px,6.7vw,100px);word-spacing:.06em;letter-spacing:-.055em;l
 h1 span{color:var(--ice)}
 p,li{color:var(--grey)}
 main p{max-width:460px;font-size:clamp(18px,1.6vw,21px);letter-spacing:-.02em}
-.button{display:inline-flex;gap:26px;font-size:18px;font-weight:700;color:#10120d;text-decoration:none;background:#c2fb39;padding:18px 26px;clip-path:polygon(0 0,94% 0,100% 21%,100% 100%,6% 100%,0 79%);margin:36px 0 14px;transition:background .2s}
-.button:hover{background:#e2ff99}
+.button{display:inline-flex;gap:26px;font-size:18px;font-weight:700;color:#101113;text-decoration:none;background:#ff6542;padding:18px 26px;clip-path:polygon(0 0,94% 0,100% 21%,100% 100%,6% 100%,0 79%);margin:36px 0 14px;transition:background .2s}
+.button:hover{background:#ff8366}
 .meta{font-size:14px;color:var(--grey)}
 .phone{width:min(303px,82%);margin:auto;padding:7px;border-radius:43px;background:#27282a;box-shadow:0 35px 85px #0009,0 0 0 1px #626366;transform:rotate(0deg)}
 .phone img{display:block;width:100%;border-radius:36px}
@@ -63,12 +63,12 @@ section{padding:50px 0}.split{gap:10px}
 <div class="hero">
 <div class="wrap">
 <header>
-<a class="brand" href="#"><svg width="34" height="32" viewBox="0 0 72 60" aria-hidden="true"><path fill="#c2fb39" d="M0 4H18L30 31L45 4H57L27 58Z"/><path fill="#c2fb39" d="M63 4H72L42 58H33Z"/></svg>Velocity</a>
+<a class="brand" href="#"><svg width="34" height="32" viewBox="0 0 72 60" aria-hidden="true"><path fill="#ff6542" d="M0 4H18L30 31L45 4H57L27 58Z"/><path fill="#ff6542" d="M63 4H72L42 58H33Z"/></svg>Velocity</a>
 <nav><a href="gallery.html">Screens</a><a href="#install">Install</a><a href="{{repo}}">GitHub</a></nav>
 </header>
 <main>
 <div>
-<div class="label">Velocity 2.0   /   Android 12+</div>
+<div class="label">Velocity 3.0   /   Android 12+</div>
 <h1>Know your<br><span>connection.</span></h1>
 <p>Measure your speed in one tap. Check gaming latency, track interruptions and map Wi-Fi coverage room by room.</p>
 <a class="button" href="{{url}}">Download APK <svg width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v14m-6-6 6 6 6-6M3 16v5h18v-5"/></svg></a>
@@ -94,7 +94,7 @@ section{padding:50px 0}.split{gap:10px}
 <div>
 <details open><summary>Install the APK</summary><ol><li>Download Velocity-debug.apk on your Android device.</li><li>Check the SHA-256 below. Open the file and, if prompted, allow this source to install apps.</li><li>Tap Install. You can turn off that permission afterward.</li></ol><p>This is a debug build. A different signing key may require uninstalling an older build. Export your history first.</p></details>
 <details><summary>Verify SHA-256</summary><code>{{sha256}}</code><p>Compare this value with the output of sha256sum Velocity-debug.apk.</p></details>
-<details><summary>Release notes · {{version}}</summary><p>Velocity 2.0 introduces a segmented speed dial, live gaming latency traces, a stability timeline and an interactive history chart. Compare both themes in the <a href="gallery.html">screenshot gallery</a>.</p></details>
+<details><summary>Release notes · {{version}}</summary><p>Velocity 3.0 brings coral instruments, local insights, chart scrubbing and pinch zoom. Interrupted tests now explain how to recover. Compare both themes in the <a href="gallery.html">screenshot gallery</a>.</p></details>
 <details id="privacy"><summary>Privacy policy</summary><p>No account, ads or analytics SDK. Tests connect to Cloudflare or your chosen origin, which receives your IP and test traffic. Cloudflare may use measurements for aggregate insights. DNS diagnostics resolve example.com. Testing uses up to 192 MB of payload or 12 MB in low-data mode, plus overhead.</p><p>Optional location and phone permissions reveal local network details. Saved history and exports may include Wi-Fi names. Clear saved results in Settings. Shared image cards exclude network names. The hosting provider receives site requests. GitHub receives requests for current release metadata and APK downloads.</p></details>
 </div></section>
 <footer>Velocity for Android <a href="{{repo}}/issues">Report an issue</a></footer>

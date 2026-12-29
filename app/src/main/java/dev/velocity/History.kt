@@ -31,6 +31,7 @@ fun csv(rows:List<Result>)=buildString {
             r.down.loaded?:"",r.up.loaded?:"",r.seconds,r.bytes,r.server).joinToString(","))
     }
 }
+@OptIn(ExperimentalMaterial3Api::class,ExperimentalFoundationApi::class)
 @Composable fun History(history:List<Result>,start:()->Unit={}) {
     if(history.isEmpty()) {
         EmptyArt(false)
@@ -51,13 +52,16 @@ fun csv(rows:List<Result>)=buildString {
     var picked by remember { mutableStateOf(listOf<Result>()) }
     var detail by remember { mutableStateOf<Result?>(null) }
     if(detail!=null) {
-        BackHandler {detail=null}
-        TextButton({detail=null}) {Text("‹  All tests")}
         val r=detail!!
-        Note(r.date()+" • "+r.network)
-        Readings(r.down.rate,r.up.rate)
-        Details(r)
-        return
+        ModalBottomSheet(onDismissRequest={detail=null},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),
+            containerColor=surface) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal=20.dp)) {
+                Note(r.date()+" • "+r.network)
+                Readings(r.down.rate,r.up.rate)
+                InsightBlock(r,history)
+                Details(r)
+            }
+        }
     }
     val days=mapOf("Day" to 1,"Week" to 7,"Month" to 30)
     val rows=remember(history,network,type,range) {
@@ -86,16 +90,7 @@ fun csv(rows:List<Result>)=buildString {
             Tech("○  "+if(metric=="Download")"UPLOAD" else "DOWNLOAD")
         }
     }
-    fun pick(x:Float,w:Int) { index=(x/w*values.lastIndex+.5f).toInt().coerceIn(values.indices) }
-    Box(Modifier.pointerInput(values){detectTapGestures {pick(it.x,size.width)}}
-        .pointerInput(values){detectHorizontalDragGestures { change,_ ->pick(change.position.x,size.width);change.consume() }}
-        .semantics {
-            stateDescription="Test ${index+1} of ${values.size}, "+format(values[index])
-            progressBarRangeInfo=ProgressBarRangeInfo(index.toFloat(),0f..values.lastIndex.toFloat())
-            setProgress {index=it.toInt().coerceIn(values.indices);true}
-        }) {
-        Graph(values,metric,selected=index,height=152,second=secondary)
-    }
+    key(rows,metric) {Graph(values,metric,selected=index,height=152,second=secondary){index=it.coerceIn(values.indices)}}
     Line(rows.asReversed()[index].date(),format(values[index]))
     Rule()
     PairStats("Best",format(if(timing)values.min() else values.max()),"Worst",format(if(timing)values.max() else values.min()))
@@ -124,9 +119,10 @@ fun csv(rows:List<Result>)=buildString {
     Note("Tap a result for details or select two to compare.")
     if(picked.size==2) ComparePair(picked,unit)
     var limit by remember(rows){mutableIntStateOf(30)}
+    val tap=pulse()
     rows.take(limit).forEach { r->
         HorizontalDivider(color=muted.copy(.18f))
-        Row(Modifier.fillMaxWidth().clickable { detail=r }.padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().combinedClickable(onLongClickLabel="Compare",onLongClick={tap();picked=if(r in picked)picked-r else (picked+r).takeLast(2)}) { detail=r }.padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(r.network, fontFamily=Display,fontSize=18.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                 Tech(r.date()+if(r.gaming)"  /  GAMING" else "",size=11)

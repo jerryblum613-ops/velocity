@@ -1,0 +1,65 @@
+"""Run only against a disposable Android emulator. Capture real views and frame statistics."""
+from subprocess import check_output, Popen
+from pathlib import Path
+import re, time, xml.etree.ElementTree as ET
+
+out = Path('review')
+out.mkdir(exist_ok=True)
+def adb(*args):
+    return check_output(['adb',*map(str,args)],timeout=40)
+def sh(*args):
+    return adb('shell',*args).decode()
+def snap(name):
+    time.sleep(.55)
+    (out/(name+'.png')).write_bytes(adb('exec-out','screencap','-p'))
+def tap(title):
+    time.sleep(.35)
+    for _ in range(3):
+        sh('uiautomator dump /sdcard/screen.xml')
+        doc=ET.fromstring(adb('exec-out','cat','/sdcard/screen.xml'))
+        for node in doc.iter('node'):
+            if node.get('text','').startswith(title):
+                a,b,c,d=map(int,re.findall(r'\d+',node.get('bounds')))
+                if d>b and c>a:
+                    sh('input tap',(a+c)//2,(b+d)//2)
+                    return
+    snap('missing')
+    raise RuntimeError((title,[i.get('text') for i in doc.iter('node')]))
+assert sh('getprop ro.kernel.qemu').strip()=='1' or sh('getprop ro.boot.qemu').strip()=='1'
+adb('install','-r','app/build/outputs/apk/debug/app-debug.apk')
+(out/'startup.txt').write_text(sh('am start -W -S -n dev.velocity/.MainActivity'))
+time.sleep(2)
+snap('idle')
+sh('dumpsys gfxinfo dev.velocity reset')
+rec=Popen(['adb','shell','screenrecord','--size','540x1080','--time-limit','25','/sdcard/review.mp4'])
+try:
+    for name in ['Gaming','Stability','Wi-Fi','Network','History','Settings','Light']:
+        tap(name)
+        snap(name)
+    tap('Low data')
+    tap('Test')
+    tap('Speed')
+    snap('light-idle')
+    tap('Start test')
+    snap('testing')
+    time.sleep(14)
+    snap('outcome')
+    tap('History')
+    snap('after')
+    sh('cmd connectivity airplane-mode enable')
+    sh('svc wifi disable')
+    sh('svc data disable')
+    tap('Test')
+    tap('Gaming')
+    snap('offline')
+    sh('wm size 720x1280')
+    sh('wm density 320')
+    time.sleep(1)
+    snap('compact')
+finally:
+    (out/'frames.txt').write_text(sh('dumpsys gfxinfo dev.velocity framestats'))
+    (out/'crash.txt').write_text(sh('logcat -b crash -d'))
+    rec.wait(timeout=30)
+    if rec.returncode==0:
+        adb('pull','/sdcard/review.mp4','review/')
+    assert 'Process: dev.velocity,' not in (out/'crash.txt').read_text()

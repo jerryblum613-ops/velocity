@@ -151,7 +151,7 @@ import kotlin.math.ceil
             repeat(4) { column ->
                 val i=row*4+column
                 val value=points[i]
-                val color=if(value==0)panel else androidx.compose.ui.graphics.lerp(panel,Lime,((value+90)/52f).coerceIn(.06f,1f))
+                val color=if(value==0)panel else androidx.compose.ui.graphics.lerp(panel,tint,((value+90)/52f).coerceIn(.06f,1f))
                 Box(Modifier.weight(1f).height(54.dp).background(color,RoundedCornerShape(5.dp))
                     .then(if(last==i)Modifier.border(1.dp,tint,RoundedCornerShape(5.dp)) else Modifier)
                     .semantics {contentDescription="Row ${row+1}, column ${column+1}, "+if(value==0)"unmeasured" else "$value dBm"}
@@ -162,7 +162,7 @@ import kotlin.math.ceil
                         }
                     },contentAlignment=Alignment.Center) {
                     Text(if(value==0)"·" else "$value",fontFamily=Display,
-                        color=if(value!=0 && (value>=-64 || !Night.current)) Carbon else ink)
+                        color=if(value!=0 && LocalNight.current && value>=-55) Carbon else ink)
                 }
             }
         }
