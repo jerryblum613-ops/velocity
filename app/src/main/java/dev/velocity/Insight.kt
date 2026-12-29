@@ -23,17 +23,17 @@ fun Result.insight(history:List<Result>):Insight {
     if(up.rate<5) return Insight("Uploads may limit calls","Below 5 Mbps up. Pause cloud backups and test again.")
     val prior=if(network.isBlank() || network==transport) emptyList() else history.asSequence()
         .filter {it.time<time && it.time>=time-30L*86400000 && it.network==network &&
-            it.transport==transport && it.server==server && it.gaming==gaming && it.down.rate>0}
+            it.transport==transport && it.server==server && it.gaming==gaming && it.lowData==lowData && it.down.rate>0}
         .toList()
     if(prior.size>=3) {
         val week=prior.filter {time-it.time<=7L*86400000}
         if(week.size>=3 && down.rate>week.maxOf {it.down.rate}*1.01)
             return Insight("Fastest download in seven days",
                 "Ahead of ${week.size} earlier tests on $network using this server.")
-        val average=prior.map {it.down.rate}.average()
-        val diff=100*(down.rate/average-1)
+        val typical=median(prior.map {it.down.rate})!!
+        val diff=100*(down.rate/typical-1)
         if(abs(diff)>=10 && abs(diff)<10000)
-            return Insight("Download ${abs(diff).roundToInt()}% ${if(diff>0)"above" else "below"} average",
+            return Insight("Download ${abs(diff).roundToInt()}% ${if(diff>0)"above" else "below"} median",
                 "Compared with ${prior.size} earlier tests on $network using this server in the last 30 days.")
     }
     return when {

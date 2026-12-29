@@ -19,25 +19,38 @@ fun Result.replyRate():Double?=probeLog?.takeIf{it.size>=8}?.let { log->
 }
 fun Result.loadedPeak()=listOfNotNull(down.loaded,up.loaded).maxOrNull()
 
-fun Result.score():Score {
+fun Result.score()=qualityScore(down.rate,up.rate,ping,down.loaded,up.loaded,jitter,replyRate())
+
+fun stabilityScore(log:List<Double?>):Score {
+    val times=log.filterNotNull()
+    val variation=log.zipWithNext().mapNotNull{(a,b)->if(a!=null && b!=null)abs(b-a) else null}
+    return qualityScore(null,null,median(times),null,null,variation.takeIf{it.isNotEmpty()}?.average(),
+        if(log.size>=8)100.0*times.size/log.size else null)
+}
+
+private fun qualityScore(download:Double?,upload:Double?,idle:Double?,busyDown:Double?,busyUp:Double?,
+                         variation:Double?,replies:Double?):Score {
     fun rate(v:Double,full:Int)=100*ln(1+v)/ln(1.0+full)
     fun lower(v:Double,good:Int,bad:Int)=100*(bad-v)/(bad-good)
-    val replies=replyRate()
-    val loaded=loadedPeak()
+    val loaded=listOfNotNull(busyDown,busyUp).maxOrNull()
+    val ping=idle?:0.0
+    val jitter=variation?:0.0
     val factors=listOf(
-        Factor("Download",25,down.rate.f()+" Mbps",rate(down.rate,100)),
-        Factor("Upload",15,up.rate.f()+" Mbps",rate(up.rate,20)),
-        Factor("Idle delay",15,ping.ms(),lower(ping,20,200)),
-        Factor("Busy downloading",10,down.loaded.ms(),down.loaded?.let{lower(it,40,300)}),
-        Factor("Busy uploading",10,up.loaded.ms(),up.loaded?.let{lower(it,40,300)}),
-        Factor("Jitter",10,jitter.ms(),lower(jitter,5,60)),
+        Factor("Download",25,download?.let{it.f()+" Mbps"}?:"Unavailable",download?.let{rate(it,100)}),
+        Factor("Upload",15,upload?.let{it.f()+" Mbps"}?:"Unavailable",upload?.let{rate(it,20)}),
+        Factor("Idle delay",15,idle.ms(),idle?.let{lower(it,20,200)}),
+        Factor("Busy downloading",10,busyDown.ms(),busyDown?.let{lower(it,40,300)}),
+        Factor("Busy uploading",10,busyUp.ms(),busyUp?.let{lower(it,40,300)}),
+        Factor("Jitter",10,variation.ms(),variation?.let{lower(it,5,60)}),
         Factor("HTTP replies",15,replies?.let{it.f()+"%"}?:"Unavailable",replies?.let{(it-80)*5})
     ).map {it.copy(points=it.points?.coerceIn(0.0,100.0))}
-    val mean=factors.sumOf{(it.points?:0.0)*it.weight}/factors.filter{it.points!=null}.sumOf{it.weight}
+    val available=factors.filter{it.points!=null}.sumOf{it.weight}
+    require(available>0)
+    val mean=factors.sumOf{(it.points?:0.0)*it.weight}/available
     val cap=when {
-        (replies?:100.0)<90 || down.rate<2 || up.rate<.5 || ping>=250 || jitter>=80 || (loaded?:0.0)>=500 ->39
-        (replies?:100.0)<97 || ping>=150 || jitter>=40 || (loaded?:0.0)>=250 || down.rate<5 || up.rate<2 ->59
-        ping>=90 || jitter>=25 || (loaded?:0.0)>=150 || (penalty()?:0.0)>=100 ->74
+        (replies?:100.0)<90 || (download?:100.0)<2 || (upload?:20.0)<.5 || ping>=250 || jitter>=80 || (loaded?:0.0)>=500 ->39
+        (replies?:100.0)<97 || ping>=150 || jitter>=40 || (loaded?:0.0)>=250 || (download?:100.0)<5 || (upload?:20.0)<2 ->59
+        ping>=90 || jitter>=25 || (loaded?:0.0)>=150 || ((loaded?:ping)-ping)>=100 ->74
         else -> null
     }
     return Score(mean.roundToInt().coerceAtMost(cap?:100),factors,cap)

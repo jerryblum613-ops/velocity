@@ -1,4 +1,6 @@
-# Velocity 4.1
+# Velocity 5.0
+
+[Score formula, activity rules and national reference sources](SCORING.md)
 
 Native Kotlin and Jetpack Compose network diagnostics for Android 12+.
 
@@ -19,7 +21,7 @@ GalleryTest renders 432 × 960 dp at 3× using Android 14 Robolectric. The JVM-o
 Use JDK 17, the Android SDK with platform 35 and build tools 34.0.0, and the checked-in Gradle wrapper.
 
 ```sh
-./gradlew testDebugUnitTest lintDebug assembleDebug
+./gradlew -PparallelInstall=true testDebugUnitTest lintDebug assembleDebug
 ```
 
 The debug APK is in `app/build/outputs/apk/debug`. Android generates a local debug signing key. Never distribute the key. CI debug signatures can change between builds, so export history before uninstalling to change signatures. The repository contains no production signing material. Public-store distribution requires a separate stable signing process and device validation.
@@ -47,7 +49,7 @@ Replace the hostname with your own DNS name and choose Settings → Test server 
 
 ## Release
 
-Configure Pages to use GitHub Actions. Update versionCode and versionName together, then push a matching vX.Y.Z tag. The Android workflow tests, runs lint, verifies the debug APK, creates a release with SHA-256 and JSON metadata, and deploys the generated site. Set the Pages environment to permit version tags. To render locally, run `python3 site/build.py Velocity-debug.apk v4.1.0 jerryblum613-ops/velocity` from the root with the verified APK. Output is under build/site.
+Configure Pages to use GitHub Actions. Update versionCode and versionName together, then push a matching vX.Y.Z tag. The Android workflow tests, runs lint, verifies the debug APK, creates a release with SHA-256 and JSON metadata, and deploys the generated site. Set the Pages environment to permit version tags. To render locally, run `python3 site/build.py Velocity-debug.apk v5.0.0 jerryblum613-ops/velocity` from the root with the verified APK. Output is under build/site.
 
 ## Privacy
 
@@ -59,7 +61,7 @@ Run `python3 site/verify.py build/site` after publication to compare the link in
 
 ## Interaction review
 
-On a disposable Android 14 emulator, run `./gradlew assembleDebug` and `python3 .github/device.py` with adb on PATH. This changes the emulator's connectivity, size and density. Recreate the emulator afterwards. The device workflow follows this path and uploads screenshots, a recording, launch timing, crash logs and frame statistics. The test contacts the configured measurement endpoint in low-data mode. Check the outcome screenshot for service availability. Timing on a virtualized debug build cannot predict flagship refresh rates.
+On a disposable Android 14 emulator, run `./gradlew -PparallelInstall=true assembleDebug` and `python3 .github/device.py` with adb on PATH. This changes the emulator's connectivity, size and density. Recreate the emulator afterwards. The device workflow follows this path and uploads screenshots, a recording, launch timing, crash logs and frame statistics. The test contacts the configured measurement endpoint in low-data mode. Check the outcome screenshot for service availability. Timing on a virtualized debug build cannot predict flagship refresh rates.
 
 For a manual pass, start Speed and immediately stop. Check that no record appears, then repeat while changing networks. Scrub a completed chart horizontally, pinch to zoom, reset the range, then scroll vertically from inside the graph. In History select two rows and open and dismiss a detail sheet. Check TalkBack progress actions. Toggle Reduce motion, switch themes and repeat with Android animator scale disabled. Deny optional permissions and confirm the rest of Network works. Validate physical haptics, Wi-Fi roaming and radio permissions on hardware.
 
@@ -68,9 +70,9 @@ Local insight comparisons use previous Speed results with the same visible netwo
 
 ## Interactive measurements and launcher widgets
 
-Tap or drag across a trace to inspect a reading. In History, Show average restores the summary. Response history covers completed tests only. Stability marks HTTP delays of 150 ms and up with dots and missed replies with dashes. These are endpoint observations, not a packet loss estimate. The route diagram shows directional activity from Velocity transfers only, with no per-hop timing inference.
+Tap or drag across a trace to inspect a reading. In History, Show median restores the summary. Response history covers completed tests only. Stability marks HTTP delays of 150 ms and up with dots and missed replies with dashes. These are endpoint observations, not a packet loss estimate. The route diagram shows directional activity from Velocity transfers only, with no per-hop timing inference.
 
-Add Speed, Downloads, Wi-Fi signal, Quick test or Reliability from the Android widget picker. Quick test opens Speed and waits for confirmation before consuming data. Speed and Downloads reflect saved runs, with up to 24 in the trend. Wi-Fi refreshes from foreground observations up to once per 30 seconds. Reliability reports the entire last completed session and shows its final 60 checks. Snapshots use local dates and times, require no background tests and are removed with Clear saved results.
+Add Speed, Quality, Downloads, Wi-Fi signal, Quick test or Reliability from the Android widget picker. Quick test opens Speed and waits for confirmation before consuming data. Speed and Downloads reflect saved runs, with up to 24 in the trend. Wi-Fi refreshes from foreground observations up to once per 30 seconds. Reliability reports the entire last completed session and shows its final 60 checks. Snapshots use local dates and times, require no background tests and are removed with Clear saved results.
 
 ### Installing beside an older debug build
 

@@ -34,11 +34,13 @@ import androidx.compose.ui.text.input.KeyboardType
 }
 
 @Composable fun QualityPanel(r:Result){
-    val score=remember(r){r.score()}
+    ScoreCard(remember(r){r.score()},r.time)
+}
+@Composable fun ScoreCard(score:Score,identity:Long){
     val hue=when{score.value>=75->mint;score.value>=60->blue;score.value>=40->amber;else->errorInk}
     val tick=pulse()
-    var open by rememberSaveable(r.time){mutableStateOf(false)}
-    val phase=progressOf(r.time,VelocityMotion.touch)
+    var open by rememberSaveable(identity){mutableStateOf(false)}
+    val phase=progressOf(identity,VelocityMotion.touch)
     Column(Modifier.fillMaxWidth().layer(hue,20).padding(16.dp)){
         Row(Modifier.fillMaxWidth().clickable(role=Role.Button){tick();open=!open}
             .semantics{stateDescription=if(open)"Expanded" else "Collapsed"},verticalAlignment=Alignment.CenterVertically){
@@ -193,8 +195,8 @@ fun String.validNumber()=trim().replace(',','.').toDoubleOrNull()?.takeIf{it.isF
     if(national!=null){
         val delta=((v/national-1)*100).roundToInt()
         Space(10)
-        Text((if(delta==0)"About equal to" else "${abs(delta)}% "+if(delta>0)"above" else "below")+
-            " the ${ref?.name} $category median",fontFamily=Display,fontSize=18.sp)
+        Text((if(delta==0)"Close to" else "${abs(delta)}% "+if(delta>0)"above" else "below")+
+            " the $category median in ${ref?.name}",fontFamily=Display,fontSize=18.sp)
     }
     ComparisonBars(items,unit,color)
     if(national!=null)Note(source)

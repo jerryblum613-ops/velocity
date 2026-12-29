@@ -91,6 +91,11 @@ import kotlin.math.ceil
         if(!reduced) completion()
     }
     val failed=readings.count {it==null}
+    if(!active && readings.size==total){
+        ScoreCard(remember(readings){stabilityScore(readings)},total.toLong())
+        Note("Timing and replies only. Run Speed to include throughput and busy latency.")
+        Space(10)
+    }
     StabilityScope(readings,total,elapsed,ready=!active && readings.isEmpty())
     if(failed>0) Note("Check for interruptions or an unavailable server. Failed HTTP probes do not measure packet loss.")
     if(status.isNotEmpty()) Note(status)

@@ -15,6 +15,12 @@ class AssessmentTest {
         assertTrue(r.copy(idle=List(8){500.0}).score().value<=39)
         assertTrue(r.copy(idle=listOf(1.0,92.0)).score().value<=39)
     }
+    @Test fun timingOnly(){
+        val score=stabilityScore(List(60){14.0})
+        assertTrue(score.partial)
+        assertEquals(100,score.value)
+        assertEquals(0,stabilityScore(List(60){null}).value)
+    }
     @Test fun unreliableGaming(){
         val misses=r.copy(probeLog=List(8){12.0}+listOf(null,null))
         assertEquals(39,misses.score().value)
