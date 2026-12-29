@@ -47,5 +47,12 @@ for name in ordered:
     sample = ' · Sample data' if name.startswith('sample-') else ''
     images = ''.join(f'<a href="screens/{t}-{name}.png"><img alt="{t} {title}" loading="lazy" src="screens/{t}-{name}.png"><span>{t}</span></a>' for t in ['Dark','Light'])
     rows.append(f'<article><h2>{title}<small>{sample}</small></h2><div>{images}</div></article>')
+# Android RemoteViews, rendered by the launcher snapshot test.
+widget_images = sorted(Path('app/build/renders').glob('widget-*.png'))
+assert len(widget_images) == 5
+for source in widget_images:
+    shutil.copyfile(source, out/source.name)
+    title = source.stem.split('-')[1].title().replace('Wifi','Wi-Fi')
+    rows.append(f'<article><h2>{title} widget<small> · Sample data</small></h2><a href="{source.name}"><img style="max-height:200px;object-fit:contain" loading="lazy" src="{source.name}" alt="{title} Android widget"></a></article>')
 html = Path('site/gallery.html').read_text().replace('<!-- screens -->',''.join(rows))
 (out/'gallery.html').write_text(html)

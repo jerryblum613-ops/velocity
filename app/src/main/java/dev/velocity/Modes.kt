@@ -40,7 +40,10 @@ val tabs=listOf("Test","Network","History","Settings")
         val off=LocalMotionOff.current
         Crossfade(link.kind,animationSpec=if(off)snap() else tween(200),label="connection"){kind->
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                Box(contentAlignment=Alignment.Center){
+                VelocityPulse(link.kind to link.validated,if(link.validated)mint else amber,Modifier.size(24.dp))
                 VelocityIcon(when(kind){"Wi-Fi"->7;"Cellular"->18;else->12},if(link.validated)mint else muted,19)
+                }
                 Text(kind,color=ink,fontSize=14.sp,fontFamily=Display)
             }
         }
@@ -165,7 +168,7 @@ val tabs=listOf("Test","Network","History","Settings")
         else -> "Responsive"
     }
     Space(18)
-    MeasureTitle(5,"Response time",violet)
+    MeasureTitle(21,"Response time",violet)
     val ready=r==null && !running && state.problem==null
     if(ready) {
         Space(12)
@@ -248,16 +251,10 @@ val tabs=listOf("Test","Network","History","Settings")
             }
             Space(10)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                listOf(blue,violet).forEachIndexed { i,hue->
-                    Column(Modifier.weight(1f).layer(hue,21).padding(13.dp)){
-                        MeasureTitle(if(i==0)9 else 5,if(i==0)"Upload" else "Latency",hue)
-                        Space(4)
-                        val n=if(i==0)done.up.rate.speed(unit) else done.ping.f()
-                        Text(n+" "+if(i==0)unit else "ms",fontFamily=Display,fontSize=if(n.length>5)20.sp else 24.sp,letterSpacing=(-.8).sp)
-                        if(i==0) VelocityInteractiveChart(done.up.samples,"Upload Mbps",blue,height=56)
-                        else VelocityInteractiveChart(done.idle,"Idle latency in ms",violet,height=56)
-                    }
-                }
+                VelocityWidget(Modifier.weight(1f),9,"Upload",blue,done.up.rate.speed(unit)+" "+unit,
+                    done.up.samples,"Upload Mbps","Peak "+done.up.samples.maxOrNull().speed(unit)+" "+unit)
+                VelocityWidget(Modifier.weight(1f),21,"Latency",violet,done.ping.ms(),
+                    done.idle,"Idle latency in ms","Jitter "+done.jitter.ms())
             }
             Space(10)
         }

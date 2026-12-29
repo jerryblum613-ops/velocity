@@ -27,14 +27,14 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 
 object VelocityHaptics {
-    @Composable private fun feedback(kind:Int):()->Unit {
+    @Composable private fun feedback(kind:Int,disabled:Boolean):()->Unit {
         val view=LocalView.current
-        val quiet by rememberUpdatedState(LocalMotionOff.current)
+        val quiet by rememberUpdatedState(disabled)
         return { if(!quiet)view.performHapticFeedback(kind) }
     }
-    @Composable fun tick()=feedback(Feedback.CLOCK_TICK)
-    @Composable fun start()=feedback(Feedback.VIRTUAL_KEY)
-    @Composable fun complete()=feedback(Feedback.CONFIRM)
+    @Composable fun tick(off:Boolean=LocalMotionOff.current)=feedback(Feedback.CLOCK_TICK,off)
+    @Composable fun start()=feedback(Feedback.VIRTUAL_KEY,LocalMotionOff.current)
+    @Composable fun complete(off:Boolean=LocalMotionOff.current)=feedback(Feedback.CONFIRM,off)
 }
 
 fun Live.flowDirection()=when {
@@ -169,4 +169,33 @@ fun DrawScope.segments(fraction:Float,hue:Color,base:Color){
 }
 @Composable fun VelocityInstrument(level:State<Float>,hue:Color,base:Color){
     Canvas(Modifier.fillMaxSize()){segments(level.value,hue,base)}
+}
+
+// Keep the reading and its scrub target mounted while the space around them changes.
+@Composable fun VelocityWidget(modifier:Modifier,icon:Int,title:String,hue:Color,reading:String,
+                               samples:List<Double>,label:String,detail:String){
+    var open by androidx.compose.runtime.saveable.rememberSaveable(reading){mutableStateOf(false)}
+    val press=remember{androidx.compose.foundation.interaction.MutableInteractionSource()}
+    val tick=pulse()
+    val off=LocalMotionOff.current
+    val t=easing(if(open)1f else 0f,"detail")
+    val h by animateDpAsState(if(open)112.dp else 56.dp,if(off)snap() else tween(VelocityMotion.change),label="detail trace")
+    Column(modifier.layer(hue,21).padding(13.dp)){
+        Column(Modifier.fillMaxWidth().press(press).clickable(press,null,role=Role.Button){
+            tick();open=!open
+        }.semantics{stateDescription=if(open)"Expanded" else "Collapsed"}){
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).graphicsLayer { translationX=3.dp.toPx()*t.value }){
+                    MeasureTitle(icon,title,hue)
+                }
+                Box(Modifier.graphicsLayer {rotationZ=t.value*180f}){VelocityIcon(17,muted,16)}
+            }
+            Space(4)
+            Text(reading,Modifier.graphicsLayer {translationX=3.dp.toPx()*t.value},fontFamily=Display,
+                fontSize=if(reading.length>10)19.sp else 23.sp,letterSpacing=(-.8).sp)
+        }
+        VelocityInteractiveChart(samples,label,hue,height=h.value.roundToInt())
+        AnimatedVisibility(open,enter=if(off)EnterTransition.None else expandVertically(tween(VelocityMotion.change)),
+            exit=if(off)ExitTransition.None else shrinkVertically(tween(VelocityMotion.touch))) {Note(detail)}
+    }
 }

@@ -87,8 +87,8 @@ class MainActivity:ComponentActivity() {
     val walking=tab==0 && mode=="Wi-Fi"
     val running by model.running.collectAsStateWithLifecycle()
     val result by model.result.collectAsStateWithLifecycle()
-    val view=LocalView.current
-    val quiet by rememberUpdatedState(off)
+    val completion=VelocityHaptics.complete(off)
+    val tick=VelocityHaptics.tick(off)
     val snackbar=remember {SnackbarHostState()}
     val scope=rememberCoroutineScope()
     ObserveConnection(tab,walking,monitor,model) { fresh ->
@@ -99,7 +99,7 @@ class MainActivity:ComponentActivity() {
         if(tab==1 || monitor || walking) fresh.dbm?.let { signals=(signals+it.toDouble()).takeLast(120) }
     }
     LaunchedEffect(model) {
-        launch {model.result.drop(1).collect { if(it!=null && !quiet) view.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM) }}
+        launch {model.result.drop(1).collect { if(it!=null) completion() }}
         model.notice.collect { if(it.isNotEmpty()){snackbar.showSnackbar(it);model.notice.compareAndSet(it,"")} }
     }
     LaunchedEffect(home) {if(running) mode=if(model.gaming.value)"Gaming" else "Speed"}
@@ -130,8 +130,9 @@ class MainActivity:ComponentActivity() {
                     when(tab) {
                         0->{
                             ModeBar(mode,running) {
-                                mode=it;top(0)
-                                if(!off) view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                                mode=it
+                                top(0)
+                                tick()
                             }
                             when(mode) {
                                 "Wi-Fi" -> Coverage(link,signals,off)
@@ -160,7 +161,7 @@ class MainActivity:ComponentActivity() {
                             Server(server){server=it}
                             Section(16,"Privacy")
                             Toggle("Save results on this device",save){save=it}
-                            Note("Your history stays on this device unless you export it.")
+                            Note("Saving includes widget readings. Clear saved results to erase both.")
                             VelocityWidget("What gets shared?"){
                                 Note("Exports include visible network names. Shared images omit them. Test servers see your IP address and test traffic. Cloudflare may collect measurements. No analytics SDK or background monitoring.")
                             }
@@ -171,7 +172,7 @@ class MainActivity:ComponentActivity() {
                                 dismissButton={TextButton({confirm=false}){Text("Cancel")}})
                             VelocityWidget("Download time calculator") { Calculator(result?.down?.rate?:model.latest.collectAsStateWithLifecycle().value?.down?.rate) }
                             VelocityWidget("Typeface license") { Note(remember { context.resources.openRawResource(R.raw.manrope_license).bufferedReader().use { it.readText() } }) }
-                            Space();Tech("VELOCITY   4.0.0    /    ANDROID 12+")
+                            Space();Tech("VELOCITY   4.1.0    /    ANDROID 12+")
                         }
                         }
                     }

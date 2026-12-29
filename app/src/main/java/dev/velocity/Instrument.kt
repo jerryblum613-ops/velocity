@@ -282,7 +282,7 @@ import androidx.compose.ui.window.Popup
                     letterSpacing=(-font*.055f).sp,lineHeight=(font*1.18f).sp)
                 Text(if(live.problem==null)"Internet speed" else "Speed test",color=muted,fontSize=16.sp)
             } else {
-                MeasureTitle(if(rate==null && !up)5 else if(up)9 else 8,live.phase,main,live.flowDirection()>=0)
+                MeasureTitle(if(rate==null && !up)21 else if(up)9 else 8,live.phase,main,live.flowDirection()>=0)
                 DialDigits(rate,animated,unit,up,live,width)
                 Text(if(rate!=null || up || live.phase=="Downloading")unit else if(live.phase=="Connecting")"Finding a server" else "ms",fontSize=16.sp,color=muted)
             }

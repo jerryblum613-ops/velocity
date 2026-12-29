@@ -6,6 +6,8 @@ data class Insight(val title:String,val explanation:String)
 
 // Compare only prior completed tests from the same visible route and measurement profile.
 fun Result.insight(history:List<Result>):Insight {
+    if(gaming && probeLog?.any {it==null}==true)
+        return Insight("Some replies were missed","Repeat the test on a quieter connection. An HTTP timeout alone cannot establish packet loss.")
     val load=listOfNotNull(down.loaded?.let{"downloads" to it},up.loaded?.let{"uploads" to it})
         .maxByOrNull {it.second}
     if(load!=null && load.second-ping>=50)

@@ -26,6 +26,9 @@ def tap(title):
     snap('missing')
     raise RuntimeError((title,[i.get('text') for i in doc.iter('node')]))
 assert sh('getprop ro.kernel.qemu').strip()=='1' or sh('getprop ro.boot.qemu').strip()=='1'
+# Keep software rendering affordable while retaining a 411 x 914 dp viewport.
+sh('wm size 720x1600')
+sh('wm density 280')
 adb('install','-r','app/build/outputs/apk/debug/app-debug.apk')
 (out/'startup.txt').write_text(sh('am start -W -S -n dev.velocity/.MainActivity'))
 print((out/'startup.txt').read_text())
@@ -43,7 +46,8 @@ try:
             tap('Internet')
     tap('Low data • 12 MB payload')
     rec.wait(timeout=30)
-    # Profile a warm route with the recorder off and the original display dimensions.
+    if rec.returncode==0: adb('pull','/sdcard/review.mp4','review/')
+    # Profile a warm route with the recorder off.
     sh('dumpsys gfxinfo dev.velocity reset')
     for destination in ['Network','History','Settings']:
         tap(destination)
@@ -75,6 +79,7 @@ try:
     tap('Test stability')
     time.sleep(4)
     snap('monitoring')
+    sh('input swipe 340 1160 340 700 280')
     tap('Stop test')
     sh('cmd connectivity airplane-mode enable')
     sh('svc wifi disable')
@@ -93,6 +98,5 @@ finally:
     print((out/'frames.txt').read_text()[:850])
     (out/'crash.txt').write_text(sh('logcat -b crash -d'))
     rec.wait(timeout=30)
-    if rec.returncode==0:
-        adb('pull','/sdcard/review.mp4','review/')
+
     assert 'Process: dev.velocity,' not in (out/'crash.txt').read_text()
