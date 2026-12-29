@@ -93,6 +93,11 @@ try:
         snap('benchmarks')
         sh('input swipe 510 1680 510 480 380')
         snap('activities')
+        # Test restores scroll position across destinations. Return to the
+        # mode selector before leaving so Stability is visible on return.
+        for _ in range(3):
+            sh('input swipe 540 510 540 1770 310')
+            time.sleep(.6)
     tap('History')
     snap('after')
     tap('Test')
