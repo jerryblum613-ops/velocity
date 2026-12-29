@@ -1,4 +1,4 @@
-# Velocity 5.0
+# Velocity 5.1
 
 [Score formula, activity rules and national reference sources](SCORING.md)
 
@@ -30,9 +30,8 @@ The debug APK is in `app/build/outputs/apk/debug`. Android generates a local deb
 
 Velocity uses the [documented Cloudflare speed test endpoints](https://github.com/cloudflare/speedtest#api-reference) with automatic anycast routing by default. This is an independent client with its own methodology. It does not use Cloudflare's scoring or reproduce the results of another app. Confirm provider terms and capacity before scaling distribution. Use an authorized dedicated origin for sustained deployments.
 
-- One warm-up, then eight (Gaming: 24) uncached HTTP probes. Idle latency is the median and jitter the mean absolute adjacent difference. Loaded probes run alongside each transfer. These are application-level response times. HTTP cannot directly report packet loss.
-- Two or four concurrent HTTP/1.1 workers adapt payload size to observed completion times. Each phase stops scheduling requests after six seconds or the payload cap, allowing outstanding requests to finish. A call has a 12-second timeout. Caps are 6 or 96 decimal MB per direction plus protocol overhead.
-- Sustained goodput uses transferred bytes divided by monotonic wall time, including request delays. Download samples count reads, uploads count acknowledged requests. Peak samples can be bursty. Short tests, proxy behavior, server capacity, CPU, radio transitions and buffering affect readings. A missing loaded sample stays unavailable. Activity thresholds are estimates, not certifications.
+- [Accuracy audit and real-network validation](MEASUREMENT.md). Quick defaults to 12 MB of payload. Full accuracy allows up to 576 MB plus overhead. Both use warmed HTTP/1.1 connections and independent idle, download and upload timing. Short phases may lack sufficient timing replies.
+- Install Velocity 5.1 alongside 5.0 to keep the earlier history accessible. The new testing package uses its own storage.
 - Changing the active Android network aborts a run. Backgrounding cancels bulk tests. No continuous background service. History groups by visible name and transport, so redacted or identical names can combine connections. Signal and cellular details vary by device, permissions and active subscription.
 
 ## Optional origin
@@ -49,7 +48,7 @@ Replace the hostname with your own DNS name and choose Settings → Test server 
 
 ## Release
 
-Configure Pages to use GitHub Actions. Update versionCode and versionName together, then push a matching vX.Y.Z tag. The Android workflow tests, runs lint, verifies the debug APK, creates a release with SHA-256 and JSON metadata, and deploys the generated site. Set the Pages environment to permit version tags. To render locally, run `python3 site/build.py Velocity-debug.apk v5.0.0 jerryblum613-ops/velocity` from the root with the verified APK. Output is under build/site.
+Configure Pages to use GitHub Actions. Update versionCode and versionName together, then push a matching vX.Y.Z tag. The Android workflow tests, runs lint, verifies the debug APK, creates a release with SHA-256 and JSON metadata, and deploys the generated site. Set the Pages environment to permit version tags. To render locally, run `python3 site/build.py Velocity-debug.apk v5.1.0 jerryblum613-ops/velocity` from the root with the verified APK. Output is under build/site.
 
 ## Privacy
 

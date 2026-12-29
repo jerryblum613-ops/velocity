@@ -1,0 +1,53 @@
+"""Offline audit for exported Velocity 5.1 JSON. Does not print network names."""
+import json
+import math
+from pathlib import Path
+from statistics import median
+import sys
+
+
+def check(equal, reason):
+    if not equal:
+        raise ValueError(reason)
+
+
+def timing(log):
+    replies = [x for x in log if x is not None]
+    differences = [abs(a - b) for a, b in zip(log, log[1:])
+                   if a is not None and b is not None]
+    return (median(replies) if len(replies) >= 3 else None,
+            median(differences) if len(differences) >= 3 else None)
+
+
+def audit(row):
+    quick = row["lowData"]
+    log = row["idleLog"].copy()
+    check([x for x in log if x is not None] == row["idle"], "idle sequence")
+    totals = 0
+    print(row["time"], "Quick" if quick else "Full", "idle ms and jitter", timing(log))
+    for phase, limit in (("down", 384), ("up", 192)):
+        result = row[phase]
+        stats = result["stats"]
+        size, duration = stats["measuredBytes"], stats["durationNs"]
+        check(size > 0 and duration > 0, "invalid numerator or duration")
+        rate = size * 8000 / duration
+        check(math.isclose(rate, result["rate"], rel_tol=1e-9), "rate mismatch")
+        total = size + stats["warmBytes"]
+        cap = (6 if quick else limit) * 1_000_000
+        check(total <= cap and stats["capped"] == (total == cap), "payload cap")
+        totals += total
+        log.extend(stats["probes"])
+        delay, jitter = timing(stats["probes"])
+        check(result.get("loaded") == delay, "loaded delay")
+        print(phase, round(rate, 3), "Mbps", round(duration/1e9, 3), "s",
+              "delay", delay, "jitter", jitter, "ms", "cap" if total == cap else "time")
+    check(log == row["probeLog"], "phase boundary or probe order")
+    check(totals == row["bytes"], "byte accounting")
+
+
+if __name__ == "__main__":
+    rows = json.loads(Path(sys.argv[1]).read_text())
+    check(bool(rows), "no tests in export")
+    for row in rows:
+        audit(row)
+    print(len(rows), "records checked")

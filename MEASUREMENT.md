@@ -1,0 +1,41 @@
+# How Velocity 5.1 measures a connection
+
+## Audit findings
+
+The reported 352.3/152.4 versus 488/250 Mbps are two different end-to-end experiments. The exact edge, raw times and transfer clocks from that comparison were not recorded here. The difference alone cannot establish a faulty ISP, a particular server limit, or which app was closer to access-link capacity.
+
+* Version 5.0 gave each of four workers an equal byte quota and included socket setup and random upload buffer creation in the time. Starting at 128 kB per request, even a fast worker spent multiple round trips growing toward 4 MB. At 488 Mbps, 96 MB covers just 1.57 seconds of payload. At 250 Mbps it covers 3.07 seconds. Those fixed costs and slow-worker tails matter.
+* It measured the entire call including an Android network check, possible connection setup and response processing. Bulk calls and timing checks shared a pool. A 47.2 ms HTTP time versus 5 ms to another service merits checking both routes. It does not isolate Wi-Fi delay.
+* The old idle jitter was the mean of seven absolute changes on Speed. A single interior 550 ms excursion can add about 157 ms to that mean. This is a sensitivity example. The user's aggregate reading cannot identify the actual sequence. A value of 80 ms or more imposed a 39-point ceiling regardless of throughput. That rule is removed.
+* Loaded medians used very few probes on fast links. A 45.6 ms loaded median below 47.2 ms idle is possible with sampling noise. A short test can miss queue buildup entirely. No offset, multiplier, speed floor or correction toward a competitor is applied.
+
+## Protocol and budgets
+
+The default is the [Cloudflare HTTP speed test service](https://github.com/cloudflare/speedtest#api-reference) using GET /__down?bytes=N and POST /__up with N payload bytes. Requests are user initiated. The service routes to an anycast edge. It need not be geographically closest. When present, the suffix of CF-Ray identifies an edge code. It does not locate a user or prove the full route. Settings also supports a single operator-authorized HTTPS origin. After entering one, optionally compare its warm median with Cloudflare's (one discarded and five measured zero-byte requests each). Both endpoints receive your IP when you request this comparison. Choose the route appropriate to the service of interest. Velocity never silently switches servers to get a bigger result.
+
+| Profile | Workers | Down / up maximum | Warm-up per lane per phase | Scheduling time per phase |
+|---|---:|---:|---:|---:|
+| Quick, default | 2 | 6 / 6 MB | 32 kB | 3–5 s |
+| Full accuracy | 4 | 384 / 192 MB | 64 kB | 6–10 s |
+
+Decimal payload only. The byte ceiling can end either phase earlier. Full is an optional larger sample, never an accuracy guarantee. Metered traffic also includes headers, replies, TLS, TCP and retransmissions. Do not automate repeated public tests. Use the supplied private origin for load validation. Check current authorization, quotas and client limits before deploying. HTTP 429, 503 or Retry-After ends the run without automatic retry. A rate-limit header is disclosed as a policy signal, not proof of bandwidth throttling. A flat speed trace alone cannot separate a saturated router from a busy server.
+
+Each HTTP/1.1 lane owns a connection pool. No redirects or transparent retries. Unique query values, identity encoding and cache controls are used. A positive Age, explicit CF cache hit, unexpected encoding, truncated or oversized download, or unsuccessful bulk response invalidates the measurement. Upload bytes count only after a successful acknowledgement. Custom origins must consume and verify the exact body before returning success. A generic HTTP acknowledgement alone cannot prove a server implementation is correct.
+
+Each phase warms all lanes in parallel and waits for all warm-ups. Random upload data generation and initial setup precede the measured window. Warm bytes count only against data usage. Workers share a synchronized remaining allowance and adapt future requests toward 350 or 800 ms payload time using the last call minus estimated idle time for sizing only. Changes are bounded to 0.25–4× with a 16 kB floor except the last reservation. Quick uses up to 1 MB, Full up to 25 MB down and 10 MB up on Cloudflare and 4 MB on custom servers. Initial scheduling ends when the four most recent cumulative rates sampled about twice a second span at most 12% above their minimum after the minimum duration, or when budget or maximum scheduling time is reached. Outstanding calls finish (12 s timeout per bulk call). The convergence check is a heuristic.
+
+The reported decimal Mbps is 8000 × confirmed bytes / elapsed nanoseconds, from a single System.nanoTime start until the last worker completion. All pauses, request gaps, reconnects and acknowledgement waits in that interval count. No summing per-lane rates or dropping slow samples. The graph samples about every 200 ms using a trailing roughly one-second window. Upload acknowledgements can arrive in bursts. Peaks are illustrative. A phase under two seconds or fewer than two requests per worker on average is flagged short.
+
+## Timing
+
+Speed discards two zero-byte probes, then takes 12 Quick or 16 Full idle probes. Gaming takes 24. Stability discards one warm-up. Timing uses OkHttp requestHeadersStart through responseHeadersEnd on a separate pool. This excludes pre-request Android queries, DNS, TCP, TLS and body processing. Server work, scheduling and queueing remain. These are application response times, not ICMP or packet loss. Loaded probes run serially alongside transfers with a 125 ms pause after each (100 ms Gaming). Only checks started and completed during active transfers count. A check still outstanding when a phase ends is discarded. A failed check creates a gap.
+
+Each phase has a separate median delay (minimum three replies) and typical jitter, the median absolute change between adjacent successful probes (minimum three pairs). Missing probes break pairs. A robust median may hide real short excursions, so inspect the largest idle change and raw logs. Failed HTTP checks are a separate signal. Loaded jitter is diagnostic only. See [scoring](SCORING.md).
+
+## Reproducing a real-network comparison
+
+1. Record version, phone, network, server, time, power mode and whether a VPN is in use. Keep the device stationary and avoid concurrent downloads. First use a wired, authorized [private origin](README.md#optional-origin) on the LAN to isolate Wi-Fi plus device and server. Check wired headroom and proxy body limits. A public internet route answers a different question.
+2. Use a known router shaper on a test network you administer. Try 50/10 and 500/250 Mbps where the underlying path supports them. Record independent interface byte and time counters on the server. Account for headers and retransmissions. Confirm the origin actually consumes POST bodies and that the reverse proxy streams requests. Do not interpret a shaper setting as guaranteed payload throughput.
+3. Alternate Quick and Full three times each with at least 60 seconds idle between runs on the private origin. Budget up to 1.764 GB plus overhead. Stop on limit warnings. Record median, range, phase length, capped flags, reconnects and probe counts. Repeat with a known delay or competing queue on the private test link. Compare changes in loaded medians against the unloaded baseline. Test cancellation and a network change. Neither should save a partial run.
+4. For service comparisons use normal manual tests within provider limits. Record both endpoints and profiles, alternate order and avoid simultaneous tests. A distant HTTP edge and an ISP-local service need not agree. Compare like routes and protocols where possible. Flag unexplained repeated deviations for investigation, never scale the output.
+5. Export the filtered History as JSON. Run `python3 tools/check_measurements.py export.json` locally to recompute rates, budgets, phase boundaries, medians and jitter. Exports include network names. Keep them private. Run `./gradlew -PparallelInstall=true testDebugUnitTest --tests '*AccuracyTest'` for deterministic calculations and a loopback integration run with delayed acknowledgements.

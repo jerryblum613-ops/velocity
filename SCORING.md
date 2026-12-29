@@ -13,18 +13,20 @@ Each row scores from zero to 100. Clamp each component before combining it.
 | Median idle HTTP time | 15 | Full at 20 ms, zero at 200 ms |
 | Median HTTP time during download | 10 | Full at 40 ms, zero at 300 ms |
 | Median HTTP time during upload | 10 | Full at 40 ms, zero at 300 ms |
-| Idle jitter | 10 | Full at 5 ms, zero at 60 ms |
+| Typical idle jitter | 10 | Full at 5 ms, zero at 60 ms |
 | HTTP response rate | 15 | Zero at 80%, full at 100%, at least eight completed checks |
 
-Times, jitter and response rates interpolate linearly. Jitter is the mean absolute difference between consecutive successful idle samples. The response rate counts successes among recorded idle and loaded checks, excluding warm-up and cancelled in-flight checks. HTTP failures can include server errors. They do not establish packet loss.
+Times, jitter and response rates interpolate linearly. Jitter is the median absolute change between adjacent successful idle replies. Failed probes break adjacency. Idle jitter contributes ten points and cannot cap the entire score. Loaded jitter is reported separately. See the [measurement audit](MEASUREMENT.md). The response rate counts successes among recorded idle and loaded checks, excluding warm-up and cancelled in-flight checks. HTTP failures can include server errors. They do not establish packet loss.
 
 Divide the weighted sum by the sum of available weights. Round to the nearest integer. Missing values are excluded and the result is marked partial. Apply the lowest applicable ceiling below. The worse available loaded median sets the busy time.
 
-| Maximum | Idle at least | Busy at least | Jitter at least | Replies below | Download below | Upload below |
-|---|---:|---:|---:|---:|---:|---:|
-| 74 | 90 ms | 150 ms | 25 ms | — | — | — |
-| 59 | 150 ms | 250 ms | 40 ms | 97% | 5 Mbps | 2 Mbps |
-| 39 | 250 ms | 500 ms | 80 ms | 90% | 2 Mbps | 0.5 Mbps |
+| Maximum | Idle at least | Busy at least | Replies below | Download below | Upload below |
+|---|---:|---:|---:|---:|---:|
+| 74 | 90 ms | 150 ms | — | — | — |
+| 59 | 150 ms | 250 ms | 97% | 5 Mbps | 2 Mbps |
+| 39 | 250 ms | 500 ms | 90% | 2 Mbps | 0.5 Mbps |
+
+The breakdown shows three separate weighted means before overall caps. Throughput uses download and upload. Responsiveness uses idle and both loaded medians. Stability uses idle variation and the HTTP reply rate. Missing weights are excluded within each group. The three ratings are diagnostic and equally labeled, but the overall result uses the original factor weights.
 
 An increase of 100 ms or more under load also caps the score at 74. Excellent starts at 90, Very good at 75, Good at 60 and Fair at 40. Below 40 is Poor. The limits are product choices designed to expose a weak link even on a fast line. They are not an industry standard. Signal strength is reported separately. Completed Stability sessions show a partial timing score using the median successful probe time, jitter between adjacent successful probes and the reply rate. A room survey reports only signal strength.
 
