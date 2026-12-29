@@ -178,7 +178,7 @@ class MainActivity:ComponentActivity() {
                                 dismissButton={TextButton({confirm=false}){Text("Cancel")}})
                             VelocityWidget("Download time calculator") { Calculator(result?.down?.rate?:model.latest.collectAsStateWithLifecycle().value?.down?.rate) }
                             VelocityWidget("Typeface license") { Note(remember { context.resources.openRawResource(R.raw.manrope_license).bufferedReader().use { it.readText() } }) }
-                            Space();Tech("VELOCITY   5.1.1    /    ANDROID 12+")
+                            Space();Tech("VELOCITY   5.1.2    /    ANDROID 12+")
                         }
                         }
                     }

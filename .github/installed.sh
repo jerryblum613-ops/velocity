@@ -28,6 +28,6 @@ PYTHON
   grep -q 'text="Start test"' "$1.xml"
 }
 adb install v5.0.0/Velocity-debug.apk
-adb install v5.1.1/Velocity-debug.apk
+adb install v5.1.2/Velocity-debug.apk
 check_launch dev.velocity.v51
 adb shell dumpsys package dev.velocity.v5 | grep "versionName=5.0.0"

@@ -67,8 +67,13 @@ class Engine(private val server:String, private val low:Boolean, private val con
     private val cloud=server==EDGE
     fun stop() {
         stopped=true
-        base.dispatcher.cancelAll()
-        (lanes+timer).forEach {it.connectionPool.evictAll()}
+        // stop() also runs from Compose and lifecycle callbacks. Conscrypt can
+        // write a TLS close alert even on an idle socket. Teardown must outlive
+        // the cancelling UI scope and must always run on an IO worker.
+        Dispatchers.IO.dispatch(kotlin.coroutines.EmptyCoroutineContext, Runnable {
+            base.dispatcher.cancelAll()
+            (lanes+timer).forEach {it.connectionPool.evictAll()}
+        })
     }
     private fun checkLink() {
         if(stopped) throw CancellationException()
