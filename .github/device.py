@@ -1,5 +1,5 @@
 """Run only against a disposable Android emulator. Capture real views and frame statistics."""
-from subprocess import check_output, Popen
+from subprocess import check_output, run
 from pathlib import Path
 import re, time, xml.etree.ElementTree as ET
 
@@ -36,18 +36,35 @@ print((out/'startup.txt').read_text())
 time.sleep(2)
 snap('idle')
 sh('dumpsys gfxinfo dev.velocity reset')
-rec=Popen(['adb','shell','screenrecord','--size','432x960','--time-limit','25','/sdcard/review.mp4'])
+# Sample the guest framebuffer on the host. Android screenrecord can exhaust
+# the software encoder on hosted devices. Preserve actual capture timestamps.
+def sample(folder,seconds):
+    folder=Path(folder)
+    folder.mkdir(exist_ok=True)
+    start=time.monotonic()
+    while time.monotonic()-start<seconds:
+        frame=adb('exec-out','screencap','-p')
+        assert frame.startswith(b'\x89PNG')
+        (folder/f'{time.monotonic():.6f}.png').write_bytes(frame)
+        time.sleep(.10)
+
+def encode(folder):
+    files=sorted(Path(folder).glob('*.png'))
+    manifest=Path(folder)/'frames.txt'
+    manifest.write_text(''.join(f"file '{a.name}'\nduration {float(b.stem)-float(a.stem)}\n" for a,b in zip(files,files[1:]))+f"file '{files[-1].name}'\n")
+    run(['ffmpeg','-loglevel','error','-f','concat','-safe','0','-i',str(manifest),
+        '-vf','scale=432:960,fps=15','-pix_fmt','yuv420p','-c:v','libx264',str(out/(folder+'.mp4'))],check=True)
 try:
     for name in ['Gaming','Stability','Wi-Fi','Network','History','Settings','Light']:
         tap(name)
+        sample('reviewVideo',.65)
         snap(name)
         if name=='Network':
             tap('Device')
             snap('path-device')
             tap('Internet')
     tap('Low data • 12 MB payload')
-    rec.wait(timeout=30)
-    if rec.returncode==0: adb('pull','/sdcard/review.mp4','review/')
+    encode('reviewVideo')
     # Profile a warm route with the recorder off.
     sh('dumpsys gfxinfo dev.velocity reset')
     for destination in ['Network','History','Settings']:
@@ -58,27 +75,26 @@ try:
     (out/'navigation.txt').write_text(sh('dumpsys gfxinfo dev.velocity framestats'))
     print('Navigation', (out/'navigation.txt').read_text()[:530])
     sh('dumpsys gfxinfo dev.velocity reset')
-    movie=Popen(['adb','shell','screenrecord','--size','432x960','--time-limit','18','/sdcard/test.mp4'])
     tap('Start test')
+    sample('testVideo',.5)
     snap('testing')
-    time.sleep(1)
+    sample('testVideo',1.2)
     snap('active')
-    time.sleep(12)
+    sample('testVideo',12)
     snap('outcome')
     (out/'speed.txt').write_text(sh('dumpsys gfxinfo dev.velocity framestats'))
     print('Measurement', (out/'speed.txt').read_text()[:530])
     sh('uiautomator dump /sdcard/screen.xml')
     doc=ET.fromstring(adb('exec-out','cat','/sdcard/screen.xml'))
     print('Test outcome', [i.get('text') for i in doc.iter('node') if i.get('text')])
-    movie.wait(timeout=30)
-    if movie.returncode==0:
-        adb('pull','/sdcard/test.mp4','review/')
+    encode('testVideo')
     tap('History')
     snap('after')
     tap('Test')
     tap('Stability')
     tap('Test stability')
-    time.sleep(4)
+    sample('stabilityVideo',4)
+    encode('stabilityVideo')
     snap('monitoring')
     sh('input swipe 340 1160 340 700 280')
     tap('Stop test')
@@ -98,6 +114,6 @@ finally:
     (out/'frames.txt').write_text(sh('dumpsys gfxinfo dev.velocity framestats'))
     print((out/'frames.txt').read_text()[:850])
     (out/'crash.txt').write_text(sh('logcat -b crash -d'))
-    rec.wait(timeout=30)
+
 
     assert 'Process: dev.velocity,' not in (out/'crash.txt').read_text()
