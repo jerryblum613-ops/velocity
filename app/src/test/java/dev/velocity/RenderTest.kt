@@ -17,6 +17,20 @@ import org.robolectric.annotation.*
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class RenderTest {
     @get:Rule val ui=createAndroidComposeRule<MainActivity>()
+    @Test fun dialFollowsTheRunEvenBeforeTheFirstSample() {
+        val model=androidx.lifecycle.ViewModelProvider(ui.activity)[Model::class.java]
+        ui.runOnUiThread {model.running.value=true}
+        ui.onNodeWithText("Stop test").assertExists()
+        ui.onNodeWithText("Ready").assertDoesNotExist()
+        ui.onNodeWithText("CONNECTING").assertExists()
+        ui.runOnUiThread {model.live.value=Live("Downloading",41.0,listOf(41.0),.4f)}
+        ui.onNodeWithText("DOWNLOADING").assertExists()
+        ui.onNodeWithText("Stop test").performClick()
+        ui.onNodeWithText(Problem.CANCELLED.help).assertExists()
+        ui.onNodeWithText("Try again").assertExists()
+        ui.onNodeWithText("History").performClick()
+        ui.onNodeWithText("Your first reading starts here").assertExists()
+    }
     @Test fun phone()=capture("phone")
     @Test @Config(qualifiers="w1000dp-h760dp-mdpi") fun tablet()=capture("tablet")
     @Test @Config(qualifiers="w360dp-h740dp-xhdpi") fun compactLight()=capture("light")

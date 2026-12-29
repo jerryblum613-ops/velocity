@@ -210,12 +210,13 @@ val tabs=listOf("Test","Network","History","Settings")
     val unit=LocalUnits.current
     // Keep the outgoing instrument on its last measured phase during the handoff.
     val last=remember {mutableStateOf(state)}
+    val current by rememberUpdatedState(if(r==null)state else last.value)
     if(r==null)SideEffect {last.value=state}
     AnimatedContent(r,transitionSpec={
         if(reduced) EnterTransition.None togetherWith ExitTransition.None
         else (fadeIn(tween(250))+slideInVertically{it/9}) togetherWith fadeOut(tween(120))
     },label="summary") { done->
-        if(done==null) Gauge(if(r==null)state else last.value,reduced)
+        if(done==null) Gauge(current,reduced)
         else Column {
             Space(12)
             Row(verticalAlignment=Alignment.CenterVertically) {
@@ -238,6 +239,7 @@ val tabs=listOf("Test","Network","History","Settings")
     val wasGaming by model.gaming.collectAsStateWithLifecycle()
     val r=result?.takeIf {it.gaming==gaming}
     val state=when {
+        running && (live.phase=="Ready" || live.phase=="Complete" || live.problem!=null) -> Live("Connecting")
         !running && r==null && link.kind=="Offline" -> Live("Offline",problem=Problem.OFFLINE)
         !running && r==null && (live.phase=="Complete" || live.problem==Problem.OFFLINE || wasGaming!=gaming) -> Live()
         else -> live
