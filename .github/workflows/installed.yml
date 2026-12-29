@@ -1,0 +1,28 @@
+name: Published APK check
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/installed.yml', '.github/installed.sh']
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the public release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for v in v4.0.0 v4.1.0; do
+            gh release download "$v" --dir "$v" --pattern 'Velocity-debug.apk*'
+            (cd "$v" && sha256sum -c Velocity-debug.apk.sha256)
+          done
+          sudo setfacl -m u:$USER:rw /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          script: bash .github/installed.sh
