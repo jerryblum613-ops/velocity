@@ -80,6 +80,14 @@ try:
     sample('testVideo',1.2)
     snap('active')
     sample('testVideo',12)
+    # Quick limits payload, not elapsed wall time. Wait for the app's
+    # terminal state before navigating, even when the hosted link is slow.
+    for _ in range(10):
+        sh('uiautomator dump /sdcard/screen.xml')
+        doc=ET.fromstring(adb('exec-out','cat','/sdcard/screen.xml'))
+        if not any(i.get('text')=='Stop test' for i in doc.iter('node')):
+            break
+        time.sleep(1)
     snap('outcome')
     (out/'speed.txt').write_text(sh('dumpsys gfxinfo dev.velocity.v52 framestats'))
     print('Measurement', (out/'speed.txt').read_text()[:530])
@@ -87,11 +95,20 @@ try:
     doc=ET.fromstring(adb('exec-out','cat','/sdcard/screen.xml'))
     print('Test outcome', [i.get('text') for i in doc.iter('node') if i.get('text')])
     encode('testVideo')
-    if 'Connection quality' in [i.get('text') for i in doc.iter('node')]:
+    labels=[i.get('text','') for i in doc.iter('node')]
+    assert 'Connection quality' in labels,labels
+    if 'Connection quality' in labels:
         tap('Connection quality')
         snap('score')
         tap('Connection quality')
         sh('input swipe 510 1680 510 480 380')
+        sh('uiautomator dump /sdcard/screen.xml')
+        doc=ET.fromstring(adb('exec-out','cat','/sdcard/screen.xml'))
+        route=next((i.get('text') for i in doc.iter('node') if i.get('text','').startswith('Test route')),None)
+        if route:
+            tap(route)
+            snap('route')
+            tap(route)
         snap('benchmarks')
         sh('input swipe 510 1680 510 480 380')
         snap('activities')
