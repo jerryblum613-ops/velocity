@@ -208,16 +208,12 @@ val tabs=listOf("Test","Network","History","Settings")
 
 @Composable fun SpeedPanel(state:Live,r:Result?,reduced:Boolean) {
     val unit=LocalUnits.current
-    // Keep the outgoing instrument on its last measured phase during the handoff.
-    val last=remember {mutableStateOf(state)}
-    val current by rememberUpdatedState(if(r==null)state else last.value)
-    if(r==null)SideEffect {last.value=state}
-    AnimatedContent(r,transitionSpec={
-        if(reduced) EnterTransition.None togetherWith ExitTransition.None
-        else (fadeIn(tween(250))+slideInVertically{it/9}) togetherWith fadeOut(tween(120))
-    },label="summary") { done->
-        if(done==null) Gauge(current,reduced)
+    // The live instrument owns one composition per phase. Only the result changes layout.
+    val sizeMotion=if(reduced)Modifier else Modifier.animateContentSize(tween(Motion.change))
+    Column(sizeMotion) {
+        if(r==null) key(state.phase) { Gauge(state,reduced) }
         else Column {
+            val done=r
             Space(12)
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Mark(14,tint,19);Spacer(Modifier.width(8.dp));Tech("COMPLETE  /  DOWNLOAD",tint)
