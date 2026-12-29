@@ -27,9 +27,6 @@ def tap(title):
     snap('missing')
     raise RuntimeError((title,[i.get('text') for i in doc.iter('node')]))
 assert sh('getprop ro.kernel.qemu').strip()=='1' or sh('getprop ro.boot.qemu').strip()=='1'
-# Keep software rendering affordable while retaining a 411 x 914 dp viewport.
-sh('wm size 720x1600')
-sh('wm density 280')
 adb('install','-r','app/build/outputs/apk/debug/app-debug.apk')
 (out/'startup.txt').write_text(sh('am start -W -S -n dev.velocity/.MainActivity'))
 print((out/'startup.txt').read_text())
@@ -53,7 +50,7 @@ def encode(folder):
     manifest=Path(folder)/'frames.txt'
     manifest.write_text(''.join(f"file '{a.name}'\nduration {float(b.stem)-float(a.stem)}\n" for a,b in zip(files,files[1:]))+f"file '{files[-1].name}'\n")
     run(['ffmpeg','-loglevel','error','-f','concat','-safe','0','-i',str(manifest),
-        '-vf','scale=432:960,fps=15','-pix_fmt','yuv420p','-c:v','libx264',str(out/(folder+'.mp4'))],check=True)
+        '-vf','scale=480:-2,fps=15','-pix_fmt','yuv420p','-c:v','libx264',str(out/(folder+'.mp4'))],check=True)
 try:
     for name in ['Gaming','Stability','Wi-Fi','Network','History','Settings','Light']:
         tap(name)
@@ -96,7 +93,7 @@ try:
     sample('stabilityVideo',4)
     encode('stabilityVideo')
     snap('monitoring')
-    sh('input swipe 340 1160 340 700 280')
+    sh('input swipe 510 1720 510 1080 280')
     tap('Stop test')
     sh('cmd connectivity airplane-mode enable')
     sh('svc wifi disable')
