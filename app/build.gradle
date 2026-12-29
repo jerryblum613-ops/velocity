@@ -9,12 +9,12 @@ android {
     compileSdk 35
     defaultConfig {
         def parallelInstall = providers.gradleProperty('parallelInstall').orNull == 'true'
-        applicationId parallelInstall ? 'dev.velocity.v5' : 'dev.velocity'
-        manifestPlaceholders = [velocityName: parallelInstall ? 'Velocity 5' : 'Velocity']
+        applicationId parallelInstall ? 'dev.velocity.v51' : 'dev.velocity'
+        manifestPlaceholders = [velocityName: parallelInstall ? 'Velocity 5.1' : 'Velocity']
         minSdk 31
         targetSdk 35
-        versionCode 8
-        versionName "5.0.0"
+        versionCode 9
+        versionName "5.1.0"
     }
     buildFeatures { compose true }
     compileOptions {

@@ -59,7 +59,7 @@ class MainActivity:ComponentActivity() {
     var theme by remember { mutableStateOf(prefs.getString("theme","Dark")!!.replace("OLED","Dark")) }
     var unit by remember { pref("unit","Mbps") }
     var server by remember { pref("server",EDGE) }
-    var low by remember { mutableStateOf(prefs.getBoolean("low",false)) }
+    var low by remember { mutableStateOf(prefs.getBoolean("low",true)) }
     var reduced by remember { mutableStateOf(prefs.getBoolean("motion",false)) }
     var save by remember { mutableStateOf(prefs.getBoolean("save",true)) }
     var monitor by remember { mutableStateOf(prefs.getBoolean("monitor",false)) }
@@ -156,7 +156,10 @@ class MainActivity:ComponentActivity() {
                             Section(0,"Speed units")
                             Chips(listOf("Mbps","MB/s","Gbps"),unit){unit=it}
                             Toggle("Reduce motion & haptics",reduced){reduced=it}
-                            Toggle("Low data • 12 MB payload",low){low=it}
+                            Section(0,"Test profile")
+                            Chips(listOf("Quick test","Full accuracy test"),if(low)"Quick test" else "Full accuracy test"){low=it=="Quick test"}
+                            Note(if(low)"Up to 12 MB plus overhead. Fast connections can finish before enough timing samples arrive."
+                                else "Up to 576 MB plus overhead. Longer measurements for fast connections. Watch your mobile data allowance.")
                             Toggle("Monitor signal while open",monitor){monitor=it}
                             if(link.kind in listOf("Wi-Fi","Cellular","Ethernet")){
                                 VelocityWidget("Internet plan"){PlanEditor(link.name,link.kind)}
@@ -175,7 +178,7 @@ class MainActivity:ComponentActivity() {
                                 dismissButton={TextButton({confirm=false}){Text("Cancel")}})
                             VelocityWidget("Download time calculator") { Calculator(result?.down?.rate?:model.latest.collectAsStateWithLifecycle().value?.down?.rate) }
                             VelocityWidget("Typeface license") { Note(remember { context.resources.openRawResource(R.raw.manrope_license).bufferedReader().use { it.readText() } }) }
-                            Space();Tech("VELOCITY   5.0.0    /    ANDROID 12+")
+                            Space();Tech("VELOCITY   5.1.0    /    ANDROID 12+")
                         }
                         }
                     }
@@ -199,11 +202,12 @@ class MainActivity:ComponentActivity() {
         custom=it=="Custom"
         if(!custom) select(EDGE)
     }
-    Note(if(server==EDGE) "Cloudflare • automatic edge routing" else server)
+    Note(if(server==EDGE) "Cloudflare routes your test automatically. The selected edge may be farther away than a local server." else server)
     if(custom) {
         OutlinedTextField(draft,{draft=it},label={Text("Authorized HTTPS origin")},singleLine=true)
         val valid=runCatching { endpoint(draft) }.getOrNull()
         if(valid==null && draft.isNotBlank())Note("Enter an HTTPS origin without a path or query.")
+        if(valid!=null && valid!=EDGE)key(valid){RouteCheck(valid)}
         TextButton({valid?.let(select)},enabled=valid!=null) { Text("Use compatible server") }
     }
 }
@@ -248,5 +252,32 @@ class MainActivity:ComponentActivity() {
                 }
             }
         }
+    }
+}
+
+@Composable private fun RouteCheck(origin:String){
+    val scope=rememberCoroutineScope()
+    val context=LocalContext.current
+    var pending by remember { mutableStateOf(false) }
+    var report by remember { mutableStateOf("") }
+    TextButton(enabled=!pending,onClick={
+        pending=true
+        scope.launch {
+            try {
+                val net=context.manager().activeNetwork
+                report=listOf(EDGE,origin).map { target->
+                    val name=if(target==EDGE)"Cloudflare" else "Custom"
+                    try {
+                        val test=Engine(target,true,{net!=null && context.manager().activeNetwork==net}){}
+                        val (ms,edge)=test.previewRoute()
+                        "$name ${edge.orEmpty()} · ${ms.ms()}"
+                    }catch(e:java.io.IOException){"$name · Unavailable"}
+                }.joinToString("\n")
+            }finally{pending=false}
+        }
+    }){Text(if(pending)"Checking routes…" else "Compare Cloudflare and custom delay")}
+    if(report.isNotEmpty()){
+        Note(report)
+        Note("Median of five warm requests each. A shorter delay can help gaming. It does not predict server capacity or distance.")
     }
 }

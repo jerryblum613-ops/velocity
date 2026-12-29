@@ -46,8 +46,15 @@ fun Result.advice()=buildList {
     }
     VelocityWidget("Latency under load") {
     Line("Stability estimate",when { r.jitter<10->"Steady idle timing";r.jitter<25->"Variable timing";else->"High variation" })
-    Line("Loaded ↓",r.down.loaded.ms())
-    Line("Loaded ↑",r.up.loaded.ms())
+    Line("Idle jitter",r.jitter.ms())
+    Line("Largest idle change",changes(r.idleLog?:r.idle).maxOrNull().ms())
+    listOf("Download" to r.down,"Upload" to r.up).forEach { (title,t)->
+        Rule()
+        Line("$title delay",t.loaded.ms())
+        Line("$title jitter",t.stats?.jitter.ms())
+        t.stats?.let{Note("${it.probes.filterNotNull().size} of ${it.probes.size} probes returned")}
+    }
+    Note("Typical change between consecutive replies. A delay needs 3 replies and jitter needs 3 adjacent pairs. Short tests can miss them.")
     Line("Bufferbloat",r.penalty()?.let { (if(it>50)"High" else if(it>20)"Moderate" else "Low")+" · +"+it.ms() } ?: "Unavailable")
     }
     if(r.advice().isNotEmpty()) VelocityWidget("What to try") { r.advice().forEach { Note(it);Space(8) } }
@@ -68,8 +75,22 @@ fun Result.advice()=buildList {
     Line("Server",r.server.removePrefix("https://"))
         Line("Path",r.transport+" · "+r.network)
         Line("Packet loss","Unavailable over HTTP")
-        Note("Idle HTTP round trips in ms • "+r.idle.joinToString { it.f() })
-        Note("Jitter is the mean absolute change between consecutive probes. Bufferbloat uses the largest available loaded median minus idle. Rates include request time. Upload samples count completed requests, so peaks can be bursty. Short tests may miss loaded probes. Protocol overhead is excluded from payload.")
+        Line("Profile",if(r.lowData)"Quick test" else "Full accuracy test")
+        r.idleEdge?.let{Line("Idle edge",it)}
+        Note("Idle HTTP times in ms · "+(r.idleLog?:r.idle).joinToString { it?.f()?:"miss" })
+        listOf("Download" to r.down,"Upload" to r.up).forEach { (title,t)->
+            t.stats?.let{m->
+                Rule()
+                Line(title,"${(m.measuredBytes/1e6).f()} MB in ${m.seconds.f()} s")
+                Note("${m.workers} connections · ${m.requests} transfers · ${m.reconnects} reconnects")
+                if(m.edgeCodes.isNotEmpty())Line("Edge",m.edgeCodes.joinToString())
+                if(m.capped)Note("Reached the payload limit.")
+                if(m.limitAdvertised)Note("Server advertises a request limit. This does not prove a speed cap.")
+                if(m.reconnects>0)Note("Reconnecting may have reduced throughput.")
+                Note("Loaded HTTP times in ms · "+m.probes.joinToString { it?.f()?:"miss" }.ifEmpty{"Unavailable"})
+            }
+        }
+        Note("Warm-up counts toward data use only. Rates include request delays and upload acknowledgements. Peaks can be bursty. Compare another authorized server to check for a route or server limit.")
     }
     Rule()
     val scope=rememberCoroutineScope()

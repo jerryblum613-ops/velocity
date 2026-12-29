@@ -19,8 +19,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.*
 import androidx.lifecycle.*
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import okhttp3.*
-import java.util.concurrent.TimeUnit
 import kotlin.math.ceil
 
 @Composable fun Stability(server:String,reduced:Boolean) {
@@ -42,18 +40,17 @@ import kotlin.math.ceil
         }
     }
     val lifecycle=LocalLifecycleOwner.current.lifecycle
-    val client=remember { OkHttpClient.Builder().callTimeout(3,TimeUnit.SECONDS).followRedirects(false)
-        .retryOnConnectionFailure(false).build() }
+    var client by remember {mutableStateOf<Engine?>(null)}
     DisposableEffect(lifecycle) {
         val observer=LifecycleEventObserver { _,event ->
             if(event==Lifecycle.Event.ON_STOP && active) {
                 active=false
                 status="Paused by leaving the app. Start a new run to continue."
-                client.dispatcher.cancelAll()
+                client?.stop()
             }
         }
         lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer);client.dispatcher.cancelAll() }
+        onDispose { lifecycle.removeObserver(observer);client?.stop() }
     }
     LaunchedEffect(active) {
         if(!active) return@LaunchedEffect
@@ -62,25 +59,22 @@ import kotlin.math.ceil
         dns="Resolving example.com…"
         dns=try { lookup()?.ms() ?: "No response. Check Private DNS or internet access." }
             catch(e:CancellationException){throw e} catch(_:Exception){"Lookup unavailable"}
-        repeat(total) {
+        val probe=Engine(server,true,{c.manager().activeNetwork==net}){}
+        client=probe
+        try {
+        repeat(total+1) { round->
             val t=System.nanoTime()
-            if(c.manager().activeNetwork!=net) {
-                status="Network changed. Run again for a consistent comparison."
-                active=false
-                return@LaunchedEffect
-            }
-            val value=withContext(Dispatchers.IO) {
-                runCatching {
-                    client.newCall(Request.Builder().url("$server/__down?bytes=0&r=$t")
-                        .header("Cache-Control","no-store").build()).execute().use {
-                        check(it.isSuccessful && it.body!!.byteStream().read()==-1)
-                    }
-                    (System.nanoTime()-t)/1e6
-                }.getOrNull()
-            }
+            if(c.manager().activeNetwork!=net)throw java.io.IOException()
+            val value=withContext(Dispatchers.IO){probe.attempt()}
+            if(round==0)return@repeat
             readings=readings+value
-            if(it<total-1) delay((1000-(System.nanoTime()-t)/1000000).coerceAtLeast(0))
+            if(round<total) delay((1000-(System.nanoTime()-t)/1000000).coerceAtLeast(0))
         }
+        }catch(e:java.io.IOException){
+            status=if(e is ServerBusy)Problem.BUSY.help else "Network changed. Run again for a consistent comparison."
+            active=false
+            return@LaunchedEffect
+        }finally{probe.stop()}
         withContext(Dispatchers.IO){cacheReliability(c,readings)}
         status=when {
             readings.all {it==null}->"No server replies. Check internet access or try a different server."
@@ -104,7 +98,7 @@ import kotlin.math.ceil
     }
     Spacer(Modifier.height(14.dp))
     Action(if(active)"Stop test" else "Test stability",active) {
-        if(active) {client.dispatcher.cancelAll();status="Stopped"} else {readings=emptyList();status=""}
+        if(active) {client?.stop();status="Stopped"} else {readings=emptyList();status=""}
         active=!active
     }
     Spacer(Modifier.height(14.dp))

@@ -13,7 +13,7 @@ class AssessmentTest {
         assertTrue(r.copy(down=r.down.copy(loaded=null)).score().partial)
         assertTrue(r.copy(up=r.up.copy(loaded=420.0)).score().value<=59)
         assertTrue(r.copy(idle=List(8){500.0}).score().value<=39)
-        assertTrue(r.copy(idle=listOf(1.0,92.0)).score().value<=39)
+        assertTrue(r.copy(idle=List(12){if(it%2==0)1.0 else 92.0}).score().value>39)
     }
     @Test fun timingOnly(){
         val score=stabilityScore(List(60){14.0})

@@ -49,11 +49,13 @@ enum class Problem(val title:String,val help:String) {
     SWITCHED("New network","Your connection changed. Start again to measure just the current network."),
     TIMEOUT("Timed out","The server took too long to respond. Retry or choose another server in Settings."),
     LOOKUP("No response","We couldn’t find the server. Check your connection and DNS settings."),
+    BUSY("Server limit","The server asked us to slow down or is unavailable. Wait before retrying or choose an authorized alternative in Settings."),
     SERVER("Interrupted","The server didn’t complete the transfer. Retry or choose a different server in Settings.")
 }
 fun failureFor(error:Throwable,online:Boolean,changed:Boolean)=when {
     !online -> Problem.OFFLINE
     changed -> Problem.SWITCHED
+    error is ServerBusy -> Problem.BUSY
     error is java.net.UnknownHostException -> Problem.LOOKUP
     error is java.io.InterruptedIOException -> Problem.TIMEOUT
     else -> Problem.SERVER

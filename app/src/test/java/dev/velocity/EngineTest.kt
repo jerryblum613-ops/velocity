@@ -54,7 +54,7 @@ class EngineTest {
         val r=runBlocking {Engine(url,true,{true}) {states.add(it)}.run("local",false)}
         assertEquals(12000000L,r.bytes)
         assertTrue(r.down.rate>0 && r.up.rate>0)
-        assertEquals(8,r.idle.size)
+        assertEquals(12,r.idle.size)
         assertTrue(states.any { it.phase=="Uploading" })
         assertEquals(r,gson.fromJson(gson.toJson(r),Result::class.java))
         assertTrue(csv(listOf(r.copy(network="=cmd"))).contains("'=cmd"))

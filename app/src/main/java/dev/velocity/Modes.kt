@@ -156,7 +156,8 @@ val tabs=listOf("Test","Network","History","Settings")
     val trace=log?.map{it?:0.0} ?: r?.idle ?: state.timing
     val missing=if(log!=null)log.indices.filter{log[it]==null}.toSet() else if(r==null)state.gaps else emptySet()
     val ping=r?.ping ?: state.ping
-    val jitter=idle.zipWithNext {a,b->abs(b-a)}.takeIf {it.isNotEmpty()}?.average()
+    val baseline=r?.idleLog ?: if(r==null && state.phase=="Idle latency")state.timing.mapIndexed{i,v->if(i in missing)null else v} else idle
+    val jitter=typicalJitter(baseline)
     val rating=when {
         running -> state.phase
         state.problem!=null -> state.phase
@@ -194,7 +195,7 @@ val tabs=listOf("Test","Network","History","Settings")
             val color=violet
             val dim=muted.copy(.32f)
             Canvas(Modifier.weight(1.4f).height(40.dp)) {
-                val steps=idle.zipWithNext {a,b->abs(b-a)}
+                val steps=changes(baseline)
                 val max=steps.maxOrNull()?.coerceAtLeast(1.0)?:1.0
                 repeat(23){ i->
                     val x=i*size.width/23
@@ -270,6 +271,10 @@ val tabs=listOf("Test","Network","History","Settings")
                 if(state.slow)Note("Still waiting for the server. You can stop at any time.")
             } else if(r==null)state.problem?.let {IssueLine(it)}
             else {
+                if(r.down.stats?.short==true || r.up.stats?.short==true){
+                    Note(if(r.lowData)"Short sample. Choose Full accuracy test in Settings for a longer reading." else "Short sample. Repeat to check consistency.")
+                    Space(8)
+                }
                 QualityPanel(r)
                 InsightBlock(r,model.results.collectAsStateWithLifecycle().value)
             }
@@ -287,8 +292,8 @@ val tabs=listOf("Test","Network","History","Settings")
                         Text(selected,fontFamily=Display,fontSize=16.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                     }
                     Column(horizontalAlignment=Alignment.End){
-                        Text("Data limit",color=muted,fontSize=13.sp)
-                        Text("${if(low)12 else 192} MB + overhead",fontFamily=Display,fontSize=16.sp)
+                        Text(if(low)"Quick test" else "Full accuracy test",color=muted,fontSize=13.sp)
+                        Text("${if(low)12 else 576} MB + overhead",fontFamily=Display,fontSize=16.sp)
                     }
                 }
             }

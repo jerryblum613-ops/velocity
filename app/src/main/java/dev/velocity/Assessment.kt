@@ -4,7 +4,14 @@ import kotlin.math.*
 
 data class Factor(val name:String,val weight:Int,val raw:String,val points:Double?)
 data class Score(val value:Int,val factors:List<Factor>,val limit:Int?) {
-    val rating get()=when {
+    val rating get()=grade(value)
+    fun dimensions()=listOf("Throughput" to factors.take(2),"Responsiveness" to factors.subList(2,5),
+        "Stability" to factors.drop(5)).map { (title,group)->
+        val valid=group.filter{it.points!=null}
+        val points=if(valid.isEmpty())null else (valid.sumOf{it.points!!*it.weight}/valid.sumOf{it.weight}).roundToInt()
+        title to if(points==null)"Unavailable" else grade(points)+" · "+points+(if(valid.size<group.size)"*" else "")
+    }
+    private fun grade(value:Int)=when {
         value>=90->"Excellent"
         value>=75->"Very good"
         value>=60->"Good"
@@ -23,8 +30,8 @@ fun Result.score()=qualityScore(down.rate,up.rate,ping,down.loaded,up.loaded,jit
 
 fun stabilityScore(log:List<Double?>):Score {
     val times=log.filterNotNull()
-    val variation=log.zipWithNext().mapNotNull{(a,b)->if(a!=null && b!=null)abs(b-a) else null}
-    return qualityScore(null,null,median(times),null,null,variation.takeIf{it.isNotEmpty()}?.average(),
+    val variation=typicalJitter(log)
+    return qualityScore(null,null,median(times),null,null,variation,
         if(log.size>=8)100.0*times.size/log.size else null)
 }
 
@@ -34,23 +41,22 @@ private fun qualityScore(download:Double?,upload:Double?,idle:Double?,busyDown:D
     fun lower(v:Double,good:Int,bad:Int)=100*(bad-v)/(bad-good)
     val loaded=listOfNotNull(busyDown,busyUp).maxOrNull()
     val ping=idle?:0.0
-    val jitter=variation?:0.0
     val factors=listOf(
         Factor("Download",25,download?.let{it.f()+" Mbps"}?:"Unavailable",download?.let{rate(it,100)}),
         Factor("Upload",15,upload?.let{it.f()+" Mbps"}?:"Unavailable",upload?.let{rate(it,20)}),
         Factor("Idle delay",15,idle.ms(),idle?.let{lower(it,20,200)}),
         Factor("Busy downloading",10,busyDown.ms(),busyDown?.let{lower(it,40,300)}),
         Factor("Busy uploading",10,busyUp.ms(),busyUp?.let{lower(it,40,300)}),
-        Factor("Jitter",10,variation.ms(),variation?.let{lower(it,5,60)}),
+        Factor("Idle jitter",10,variation.ms(),variation?.let{lower(it,5,60)}),
         Factor("HTTP replies",15,replies?.let{it.f()+"%"}?:"Unavailable",replies?.let{(it-80)*5})
     ).map {it.copy(points=it.points?.coerceIn(0.0,100.0))}
     val available=factors.filter{it.points!=null}.sumOf{it.weight}
     require(available>0)
     val mean=factors.sumOf{(it.points?:0.0)*it.weight}/available
     val cap=when {
-        (replies?:100.0)<90 || (download?:100.0)<2 || (upload?:20.0)<.5 || ping>=250 || jitter>=80 || (loaded?:0.0)>=500 ->39
-        (replies?:100.0)<97 || ping>=150 || jitter>=40 || (loaded?:0.0)>=250 || (download?:100.0)<5 || (upload?:20.0)<2 ->59
-        ping>=90 || jitter>=25 || (loaded?:0.0)>=150 || ((loaded?:ping)-ping)>=100 ->74
+        (replies?:100.0)<90 || (download?:100.0)<2 || (upload?:20.0)<.5 || ping>=250 || (loaded?:0.0)>=500 ->39
+        (replies?:100.0)<97 || ping>=150 || (loaded?:0.0)>=250 || (download?:100.0)<5 || (upload?:20.0)<2 ->59
+        ping>=90 || (loaded?:0.0)>=150 || ((loaded?:ping)-ping)>=100 ->74
         else -> null
     }
     return Score(mean.roundToInt().coerceAtMost(cap?:100),factors,cap)
@@ -67,6 +73,8 @@ fun Result.takeaway(history:List<Result>):Insight {
     if((replyRate()?:100.0)<97) return Insight("Some requests went unanswered",
         "Only ${replyRate()!!.f()}% of HTTP checks returned. Repeat on a different connection to see if it persists.")
     if((penalty()?:0.0)>=50 || ping>100 || jitter>25)return insight(history)
+    if((changes(idleLog?:idle).maxOrNull()?:0.0)>max(80.0,4*jitter))
+        return Insight("A brief delay stood out","Typical jitter was ${jitter.ms()}, but one change exceeded 80 ms. Try Stability to see if delays repeat.")
     if(transport=="Wi-Fi" && signal!=null && signal< -75)
         return Insight(if(down.rate>=25)"Fast download, weak Wi-Fi signal" else "Weak Wi-Fi signal",
             "Signal was $signal dBm at the start. Try the same test near your router.")
