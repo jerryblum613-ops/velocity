@@ -167,7 +167,7 @@ class MainActivity:ComponentActivity() {
     }
 }
 @Composable fun Toggle(title:String,on:Boolean,change:(Boolean)->Unit) {
-    Row(Modifier.fillMaxWidth().toggleable(on,role=Role.Switch,onValueChange=change),verticalAlignment=Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min=52.dp).toggleable(on,role=Role.Switch,onValueChange=change),verticalAlignment=Alignment.CenterVertically) {
         Text(title,Modifier.weight(1f),fontFamily=Display,fontSize=16.sp)
         Switch(on,null,Modifier,colors=SwitchDefaults.colors(checkedTrackColor=tint,checkedThumbColor=Carbon,uncheckedTrackColor=panel,uncheckedBorderColor=muted))
     }
@@ -210,8 +210,8 @@ class MainActivity:ComponentActivity() {
             Column(Modifier.weight(1f).clip(style).background(bg)
                 .border(if(active)2.dp else 1.dp,if(active)tint else hair,style)
                 .selectable(active,role=Role.RadioButton){tap();select(name)}.padding(10.dp)) {
-                Canvas(Modifier.fillMaxWidth().height(61.dp)){
-                    val r=minOf(size.width*.42f,size.height*.65f)
+                Canvas(Modifier.fillMaxWidth().height(74.dp)){
+                    val r=minOf(size.width*.42f,size.height*.56f)
                     val pos=center+androidx.compose.ui.geometry.Offset(0f,r*.27f)
                     repeat(27){i->
                         drawArc(if(i<18)accent else fg.copy(.2f),142f+i*9.6f,7.1f,false,

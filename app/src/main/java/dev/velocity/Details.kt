@@ -77,7 +77,7 @@ fun Result.advice()=buildList {
         preparing=true
         try {share(c,r)} catch(e:Exception) {
             ensureActive()
-            android.widget.Toast.makeText(c,"Couldn’t share this result. Try again.",0).show()
+            android.widget.Toast.makeText(c,"Couldn’t share this result. Try again.",android.widget.Toast.LENGTH_SHORT).show()
         } finally {preparing=false}
     }},enabled=!preparing,modifier=Modifier.fillMaxWidth()) { Mark(19,tint,20);Text("  Share result card",fontFamily=Display,fontSize=17.sp) }
 }

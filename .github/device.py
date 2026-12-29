@@ -18,7 +18,7 @@ def tap(title):
         sh('uiautomator dump /sdcard/screen.xml')
         doc=ET.fromstring(adb('exec-out','cat','/sdcard/screen.xml'))
         for node in doc.iter('node'):
-            if node.get('text','').startswith(title):
+            if node.get('text','')==title:
                 a,b,c,d=map(int,re.findall(r'\d+',node.get('bounds')))
                 if d>b and c>a:
                     sh('input tap',(a+c)//2,(b+d)//2)
@@ -28,6 +28,7 @@ def tap(title):
 assert sh('getprop ro.kernel.qemu').strip()=='1' or sh('getprop ro.boot.qemu').strip()=='1'
 adb('install','-r','app/build/outputs/apk/debug/app-debug.apk')
 (out/'startup.txt').write_text(sh('am start -W -S -n dev.velocity/.MainActivity'))
+print((out/'startup.txt').read_text())
 time.sleep(2)
 snap('idle')
 sh('dumpsys gfxinfo dev.velocity reset')
@@ -36,7 +37,7 @@ try:
     for name in ['Gaming','Stability','Wi-Fi','Network','History','Settings','Light']:
         tap(name)
         snap(name)
-    tap('Low data')
+    tap('Low data • 12 MB payload')
     tap('Test')
     tap('Speed')
     snap('light-idle')
@@ -44,6 +45,9 @@ try:
     snap('testing')
     time.sleep(14)
     snap('outcome')
+    sh('uiautomator dump /sdcard/screen.xml')
+    doc=ET.fromstring(adb('exec-out','cat','/sdcard/screen.xml'))
+    print('Test outcome', [i.get('text') for i in doc.iter('node') if i.get('text')])
     tap('History')
     snap('after')
     sh('cmd connectivity airplane-mode enable')
@@ -52,12 +56,15 @@ try:
     tap('Test')
     tap('Gaming')
     snap('offline')
+    sh('uiautomator dump /sdcard/screen.xml')
+    assert b'Open internet settings' in adb('exec-out','cat','/sdcard/screen.xml')
     sh('wm size 720x1280')
     sh('wm density 320')
     time.sleep(1)
     snap('compact')
 finally:
     (out/'frames.txt').write_text(sh('dumpsys gfxinfo dev.velocity framestats'))
+    print((out/'frames.txt').read_text()[:850])
     (out/'crash.txt').write_text(sh('logcat -b crash -d'))
     rec.wait(timeout=30)
     if rec.returncode==0:

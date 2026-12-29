@@ -77,11 +77,13 @@ class Model(val app:Application):AndroidViewModel(app) {
             val watchdog=launch {
                 var last=live.value.bytes
                 var lastPhase=live.value.phase
+                var probes=0
                 while(isActive){
                     delay(3500)
                     val state=live.value
-                    if(ticket==sequence && state.bytes==last && state.phase==lastPhase && state.phase!="Idle latency")
+                    if(ticket==sequence && state.bytes==last && state.phase==lastPhase && state.timing.size==probes)
                         live.compareAndSet(state,state.copy(slow=true))
+                    probes=state.timing.size
                     last=state.bytes
                     lastPhase=state.phase
                 }
@@ -92,7 +94,7 @@ class Model(val app:Application):AndroidViewModel(app) {
                 val test=Engine(server,low,{app.manager().activeNetwork==net},gaming) { update ->
                     if(ticket==sequence)live.update { previous ->
                         if(ticket!=sequence) previous else update.copy(slow=previous.slow &&
-                            previous.bytes==update.bytes && previous.phase==update.phase)
+                            previous.bytes==update.bytes && previous.phase==update.phase && previous.timing.size==update.timing.size)
                     }
                 }
                 engine=test

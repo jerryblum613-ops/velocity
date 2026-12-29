@@ -120,7 +120,9 @@ val tabs=listOf("Test","Network","History","Settings")
         .background(fill)
         .clickable(source,null,enabled=enabled,role=Role.Button) {tap();action()}
         .padding(horizontal=23.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically) {
-        Text(text,Modifier.weight(1f),fontFamily=Display,fontSize=22.sp,letterSpacing=(-.7).sp,color=color)
+        Crossfade(text,Modifier.weight(1f),animationSpec=if(off)snap() else tween(Motion.touch),label="action label"){
+            Text(it,fontFamily=Display,fontSize=22.sp,letterSpacing=(-.7).sp,color=color)
+        }
         Canvas(Modifier.size(36.dp,24.dp)) {
             repeat(3){i->drawLine(color.copy(.16f+.14f*i),Offset(size.width*i/4,size.height),
                 Offset(size.width*(i+1)/4,0f),3.dp.toPx())}
@@ -169,7 +171,7 @@ val tabs=listOf("Test","Network","History","Settings")
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
             Tech(if(running && state.rate!=null)"IDLE + LOADED" else "RESPONSE TIME");Tech(if(trace.isEmpty())"ms" else trace.last().ms(),tint)
         }
-        if(trace.isEmpty()) IdleScope("Waiting for first probe") else Graph(trace,"Round trips in ms",height=118)
+        if(trace.isEmpty()) IdleScope("Waiting for first probe") else Graph(trace,"Round trips in ms",height=if(r==null)118 else 86)
         Rule()
         Row(Modifier.fillMaxWidth().padding(top=12.dp),verticalAlignment=Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {Tech("JITTER");Text(jitter?.ms()?:"—",fontFamily=Display,fontSize=23.sp)}
@@ -189,7 +191,7 @@ val tabs=listOf("Test","Network","History","Settings")
     if(r!=null || running) PairStats("Loaded down",r?.down?.loaded?.ms()?: "—","Loaded up",r?.up?.loaded?.ms()?: "—")
     else {PairStats("Idle target","≤ 60 ms","Jitter target","≤ 15 ms")}
     if(r==null)Note("Measures timing at rest and under load. Your game server may respond differently.")
-    else Note("Gaming target ≤60 ms idle and ≤15 ms jitter. HTTP cannot measure packet loss.")
+
 }
 @Composable fun IdleScope(label:String="Waiting for probes") {
     val grid=muted.copy(.32f)
@@ -206,17 +208,25 @@ val tabs=listOf("Test","Network","History","Settings")
 
 @Composable fun SpeedPanel(state:Live,r:Result?,reduced:Boolean) {
     val unit=LocalUnits.current
+    // Keep the outgoing instrument on its last measured phase during the handoff.
+    val last=remember {mutableStateOf(state)}
+    if(r==null)SideEffect {last.value=state}
     AnimatedContent(r,transitionSpec={
         if(reduced) EnterTransition.None togetherWith ExitTransition.None
         else (fadeIn(tween(250))+slideInVertically{it/9}) togetherWith fadeOut(tween(120))
     },label="summary") { done->
-        if(done==null) Gauge(state,reduced)
+        if(done==null) Gauge(if(r==null)state else last.value,reduced)
         else Column {
             Space(12)
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Mark(14,tint,19);Spacer(Modifier.width(8.dp));Tech("COMPLETE  /  DOWNLOAD",tint)
             }
-            BigValue(done.down.rate.speed(unit),unit,84)
+            val settle=remember {Animatable(if(reduced)1f else .78f)}
+            LaunchedEffect(settle){settle.animateTo(1f,spring(.92f,280f))}
+            Box(Modifier.graphicsLayer {
+                alpha=settle.value
+                translationY=(1-settle.value)*40.dp.toPx()
+            }) {BigValue(done.down.rate.speed(unit),unit,84)}
             Graph(done.down.samples,"Download Mbps",height=110)
             PairStats("Upload",done.up.rate.speed(unit)+" "+unit,"Latency",done.ping.ms())
         }
@@ -252,7 +262,7 @@ val tabs=listOf("Test","Network","History","Settings")
             } else if(r==null)state.problem?.let {IssueLine(it)}
             else InsightBlock(r,model.results.collectAsStateWithLifecycle().value)
             Space(12)
-            Action(if(running)"Stop test" else if(r!=null)"Test again" else if(state.problem!=null && state.problem!=Problem.OFFLINE)"Try again" else if(gaming)"Test gaming" else "Start test",running,state.problem!=Problem.OFFLINE) {
+            if(state.problem!=Problem.OFFLINE)Action(if(running)"Stop test" else if(r!=null)"Test again" else if(state.problem!=null)"Try again" else if(gaming)"Test gaming" else "Start test",running) {
                 if(running) model.cancel() else {model.start(server,low,save,gaming);onStart()}
             }
             if(!running && r==null) {
@@ -279,7 +289,10 @@ val tabs=listOf("Test","Network","History","Settings")
             Column(Modifier.weight(1f)){dial()};Column(Modifier.weight(1f)){controls()}
         } else Column {dial();controls()}
     }
-    if(r!=null) Details(r,showTiming=!gaming)
+    if(r!=null) {
+        if(gaming){Space(12);Note("Gaming target ≤60 ms idle and ≤15 ms jitter. HTTP cannot measure packet loss.")}
+        Details(r,showTiming=!gaming)
+    }
 }
 
 @androidx.compose.ui.tooling.preview.Preview(widthDp=412,heightDp=890)

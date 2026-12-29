@@ -81,7 +81,11 @@ import kotlin.math.ceil
             readings=readings+value
             if(it<total-1) delay((1000-(System.nanoTime()-t)/1000000).coerceAtLeast(0))
         }
-        status="Complete"
+        status=when {
+            readings.all {it==null}->"No server replies. Check internet access or try a different server."
+            readings.any {it==null}->"Some probes failed. Repeat on another connection to narrow down the cause."
+            else->"All $total probes returned a response."
+        }
         active=false
         if(!reduced) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
     }
@@ -125,7 +129,7 @@ import kotlin.math.ceil
     Space(10)
     Tech(link.name.uppercase(),tint)
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-        BigValue(dbm?.toString()?:"—","dBm",77)
+        AnimatedMetric(dbm?.toDouble(),"dBm",{kotlin.math.round(it).toInt().toString()},77)
         if(dbm!=null)Text(link.quality(),fontFamily=Display,fontSize=20.sp)
     }
     SignalBars(dbm)

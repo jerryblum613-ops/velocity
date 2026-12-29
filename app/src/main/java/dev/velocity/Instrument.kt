@@ -126,7 +126,8 @@ import androidx.compose.ui.window.Popup
     val marker=easing(max(0,selected).toFloat(),"sample")
     LaunchedEffect(off,data.isEmpty()) { if(off)reveal.snapTo(1f) else if(data.isNotEmpty())reveal.animateTo(1f,tween(420)) }
     Canvas(input.fillMaxWidth().height(height.dp).padding(vertical=9.dp,horizontal=5.dp).semantics {
-        contentDescription=label+if(data.isEmpty()) ", waiting for samples" else ", range ${data.min().f()} to ${data.max().f()}"
+        val valid=data.filterIndexed { i,_ -> i !in gaps }
+        contentDescription=label+if(valid.isEmpty()) ", no valid samples" else ", range ${valid.min().f()} to ${valid.max().f()}"
     }) {
         val w=size.width
         val h=size.height
@@ -180,7 +181,7 @@ private val angles=Array(137) {
     val back=surface
     val night=LocalNight.current
     val fraction=(ln(1+(rate?:0.0))/ln(2501.0)).toFloat().coerceIn(0f,1f)
-    val sweep=easing(if(ready)0f else fraction,"sweep")
+    val sweep=key(up){easing(if(ready)0f else fraction,"sweep")}
     val animated=key(live.phase){animateFloatAsState((rate?:0.0).toFloat(),if(reduced)snap() else tween(185,easing=LinearEasing),label="rate")}
     val paint=remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         textAlign=android.graphics.Paint.Align.CENTER
@@ -247,12 +248,14 @@ private val angles=Array(137) {
             if(ready) {
                 Mark(4,accent,38)
                 Text(live.problem?.title?:"Ready",fontFamily=Display,fontSize=(width*if(live.problem!=null).105f else .176f).coerceAtMost(78f).sp,
-                    letterSpacing=(-3.8).sp,lineHeight=(width*.214f).sp)
+                    letterSpacing=if(live.problem!=null)(-1.55).sp else (-3.8).sp,lineHeight=(width*.214f).sp)
                 Tech("SPEED  /  $unit",guide)
             } else {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     Mark(if(rate==null)5 else if(up)9 else 8,accent,17)
-                    Tech(live.phase.uppercase(),accent)
+                    Crossfade(live.phase,animationSpec=if(reduced)snap() else tween(Motion.touch),label="stage") {
+                        Tech(it.uppercase(),accent)
+                    }
                 }
                 val number=if(rate!=null)animated.value.toDouble().speed(unit) else if(up || live.phase=="Downloading")"···" else live.ping?.f()?:"···"
                 val font=min(98f,width*min(.253f,1.01f/number.length))
