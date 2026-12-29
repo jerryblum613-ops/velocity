@@ -109,7 +109,7 @@ class GalleryTest {
                                             -60,-52,-50,-55,-62,-58,0,-56,-71,-66,0,-62,
                                             -75,-70,-68,-59,0,-81,-76,-65,0,-79,-73,-71
                                         )) },-71,23,{}){true}
-                                        "history-detail"->{Note(result.date()+" · "+result.network);Readings(result.down.rate,result.up.rate);Details(result)}
+                                        "history-detail"->{Note(result.date()+" · "+result.network);Readings(result.down.rate,result.up.rate,result.down.samples to result.up.samples);InsightBlock(result,history);Details(result)}
                                         "coverage"->Coverage(link,signals,true)
                                         "wifi-network","cellular"->NetworkPage(current,if(page=="cellular")signals.map{it-36} else signals,emptyList())
                                         "monitor"->{
@@ -121,7 +121,7 @@ class GalleryTest {
                                             val done=page in listOf("completed","gaming-result")
                                             val up=page=="upload"
                                             val live=Live(if(up)"Uploading" else if(page=="gaming-live")"Idle latency" else "Downloading",
-                                                if(up)84.7 else 382.4,if(up)result.up.samples else trace,
+                                                if(up)84.7 else if(page=="gaming-live")null else 382.4,if(up)result.up.samples else trace,
                                                 if(up).83f else .48f,if(up)382.4 else null,15.3,81000000,idle,idle)
                                             Everyday(mode,link,live,if(done)result.copy(gaming=mode=="Gaming") else null,
                                                 !done,false,true,model,EDGE,true)

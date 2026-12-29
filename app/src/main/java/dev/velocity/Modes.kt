@@ -40,8 +40,8 @@ val tabs=listOf("Test","Network","History","Settings")
         val off=LocalMotionOff.current
         Crossfade(link.kind,animationSpec=if(off)snap() else tween(200),label="connection"){kind->
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                Mark(when(kind){"Wi-Fi"->7;"Cellular"->18;else->12},if(link.validated)tint else muted,19)
-                Tech(kind.uppercase(),ink)
+                Mark(when(kind){"Wi-Fi"->7;"Cellular"->18;else->12},if(link.validated)mint else muted,19)
+                Text(kind,color=ink,fontSize=14.sp,fontFamily=Display)
             }
         }
     }
@@ -82,7 +82,7 @@ val tabs=listOf("Test","Network","History","Settings")
             Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
                 .selectable(current,enabled=!locked,role=Role.Tab,onClick={if(!current)select(name)}).padding(vertical=9.dp),
                 horizontalAlignment=Alignment.CenterHorizontally) {
-                Mark(icons[i],if(current)tint else color,22)
+                Mark(icons[i],if(current)listOf(tint,violet,mint,blue)[i] else color,22)
                 Space(3)
                 Text(name,fontFamily=Display,fontSize=14.sp,color=color,letterSpacing=(-.25).sp)
             }
@@ -116,25 +116,23 @@ val tabs=listOf("Test","Network","History","Settings")
     val tap=pulse()
     val color=if(active || !enabled)ink else Color.Black
     Row(Modifier.press(source).fillMaxWidth().heightIn(min=68.dp)
-        .clip(CutCornerShape(topStart=0.dp,topEnd=16.dp,bottomEnd=0.dp,bottomStart=16.dp))
-        .background(fill)
+        .clip(RoundedCornerShape(23.dp))
+        .background(Brush.horizontalGradient(listOf(fill,if(active || !enabled)panel else Color(0xffff9560))))
         .clickable(source,null,enabled=enabled,role=Role.Button) {tap();action()}
-        .padding(horizontal=23.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically) {
+        .padding(start=24.dp,end=12.dp,top=10.dp,bottom=10.dp),verticalAlignment=Alignment.CenterVertically) {
         Crossfade(text,Modifier.weight(1f),animationSpec=if(off)snap() else tween(Motion.touch),label="action label"){
             Text(it,fontFamily=Display,fontSize=22.sp,letterSpacing=(-.7).sp,color=color)
         }
-        Canvas(Modifier.size(36.dp,24.dp)) {
-            repeat(3){i->drawLine(color.copy(.16f+.14f*i),Offset(size.width*i/4,size.height),
-                Offset(size.width*(i+1)/4,0f),3.dp.toPx())}
+        Box(Modifier.size(46.dp).background(if(active)surface else Carbon,CircleShape),contentAlignment=Alignment.Center) {
+            Mark(if(active)11 else 10,if(active)tint else Color.White,25)
         }
-        Mark(if(active)11 else 10,if(active)tint else color,30)
     }
 }
 @Composable fun BigValue(value:String,unit:String,large:Int=75) {
     Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
         val font=if(value.length>5)large*.74f else large.toFloat()
         Text(value,fontFamily=Display,fontSize=font.sp,letterSpacing=(-font*.055f).sp,lineHeight=(font*1.13f).sp)
-        Box(Modifier.padding(bottom=(font*.13f).dp)) { Tech(unit,tint,17) }
+        Box(Modifier.padding(bottom=(font*.13f).dp)) { Tech(unit,when(unit){"ms"->violet;"%"->mint;"dBm"->blue;else->tint},17) }
     }
 }
 @Composable fun HeroNumber(label:String,value:String,unit:String) {
@@ -143,7 +141,7 @@ val tabs=listOf("Test","Network","History","Settings")
 @Composable fun PairStats(left:String,a:String,right:String,b:String) {
     Row(Modifier.fillMaxWidth().padding(vertical=12.dp)) {
         listOf(left to a,right to b).forEach { (label,value)->
-            Column(Modifier.weight(1f)) { Tech(label.uppercase());Space(4)
+            Column(Modifier.weight(1f)) { Text(label,fontSize=15.sp,color=muted);Space(4)
                 Text(value,fontFamily=Display,fontSize=if(value.length>12)17.sp else 23.sp,letterSpacing=(-.7).sp) }
         }
     }
@@ -156,26 +154,26 @@ val tabs=listOf("Test","Network","History","Settings")
     val rating=when {
         running -> state.phase
         state.problem!=null -> state.phase
-        r==null -> "Ready for 24 probes"
+        r==null -> "How fast can you react?"
         r.jitter>15 -> "Uneven response"
         r.ping>60 -> "Delay likely"
         (r.penalty()?:0.0)>50 -> "Delay under load"
         else -> "Responsive"
     }
     Space(18)
-    Tech("IDLE LATENCY")
+    MeasureTitle(5,"Response time",violet)
     AnimatedMetric(ping,"ms",{it.f()},82)
-    Row(verticalAlignment=Alignment.CenterVertically) {Mark(5,tint,23);Spacer(Modifier.width(9.dp));Text(rating,fontFamily=Display,fontSize=18.sp)}
+    Row(verticalAlignment=Alignment.CenterVertically) {Text(rating,fontFamily=Display,fontSize=18.sp)}
     Space(14)
-    Column(Modifier.background(panel,RoundedCornerShape(16.dp)).padding(horizontal=15.dp,vertical=12.dp)) {
+    Column(Modifier.layer(violet).padding(horizontal=17.dp,vertical=15.dp)) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-            Tech(if(running && state.rate!=null)"IDLE + LOADED" else "RESPONSE TIME");Tech(if(trace.isEmpty())"ms" else trace.last().ms(),tint)
+            Text(if(running && state.rate!=null)"Under load" else "Latency",fontFamily=Display,fontSize=18.sp);Tech(if(trace.isEmpty())"ms" else trace.last().ms(),violet)
         }
-        if(trace.isEmpty()) IdleScope("Waiting for first probe") else Graph(trace,"Round trips in ms",height=if(r==null)118 else 86)
+        if(trace.isEmpty()) Silk(violet,blue,130) else Graph(trace,"Round trips in ms",violet,height=if(r==null)135 else 90)
         Rule()
         Row(Modifier.fillMaxWidth().padding(top=12.dp),verticalAlignment=Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {Tech("JITTER");Text(jitter?.ms()?:"—",fontFamily=Display,fontSize=23.sp)}
-            val color=tint
+            val color=violet
             val dim=muted.copy(.32f)
             Canvas(Modifier.weight(1.4f).height(40.dp)) {
                 val steps=idle.zipWithNext {a,b->abs(b-a)}
@@ -190,7 +188,7 @@ val tabs=listOf("Test","Network","History","Settings")
     }
     if(r!=null || running) PairStats("Loaded down",r?.down?.loaded?.ms()?: "—","Loaded up",r?.up?.loaded?.ms()?: "—")
     else {PairStats("Idle target","≤ 60 ms","Jitter target","≤ 15 ms")}
-    if(r==null)Note("Measures timing at rest and under load. Your game server may respond differently.")
+    if(r==null && !running && state.problem==null)Note("See how your connection handles a busy game. Lower is better.")
 
 }
 @Composable fun IdleScope(label:String="Waiting for probes") {
@@ -214,18 +212,36 @@ val tabs=listOf("Test","Network","History","Settings")
         if(r==null) key(state.phase) { Gauge(state,reduced) }
         else Column {
             val done=r
-            Space(12)
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                Mark(14,tint,19);Spacer(Modifier.width(8.dp));Tech("COMPLETE  /  DOWNLOAD",tint)
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                Box(Modifier.size(27.dp).background(mint.copy(.16f),CircleShape),contentAlignment=Alignment.Center){Mark(14,mint,19)}
+                Text("Test complete",fontFamily=Display,fontSize=20.sp,letterSpacing=(-.6).sp)
+                Spacer(Modifier.weight(1f))
+                Text(done.transport,color=muted,fontSize=15.sp)
             }
-            val settle=remember {Animatable(if(reduced)1f else .78f)}
-            LaunchedEffect(settle){settle.animateTo(1f,spring(.92f,280f))}
-            Box(Modifier.graphicsLayer {
-                alpha=settle.value
-                translationY=(1-settle.value)*40.dp.toPx()
-            }) {BigValue(done.down.rate.speed(unit),unit,84)}
-            Graph(done.down.samples,"Download Mbps",height=110)
-            PairStats("Upload",done.up.rate.speed(unit)+" "+unit,"Latency",done.ping.ms())
+            Space(12)
+            Column(Modifier.fillMaxWidth().layer(tint,28).padding(horizontal=18.dp,vertical=15.dp)){
+                MeasureTitle(8,"Download",tint)
+                val settle=remember {Animatable(if(reduced)1f else .76f)}
+                LaunchedEffect(settle){settle.animateTo(1f,spring(.92f,280f))}
+                Box(Modifier.graphicsLayer{alpha=settle.value;translationY=(1-settle.value)*40.dp.toPx()}) {
+                    BigValue(done.down.rate.speed(unit),unit,74)
+                }
+                Graph(done.down.samples,"Download Mbps",height=100)
+            }
+            Space(10)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                listOf(blue,violet).forEachIndexed { i,hue->
+                    Column(Modifier.weight(1f).layer(hue,21).padding(13.dp)){
+                        MeasureTitle(if(i==0)9 else 5,if(i==0)"Upload" else "Latency",hue)
+                        Space(4)
+                        val n=if(i==0)done.up.rate.speed(unit) else done.ping.f()
+                        Text(n+" "+if(i==0)unit else "ms",fontFamily=Display,fontSize=if(n.length>5)20.sp else 24.sp,letterSpacing=(-.8).sp)
+                        if(i==0) Graph(done.up.samples,"Upload Mbps",blue,height=56)
+                        else Graph(done.idle,"Idle latency in ms",violet,height=56)
+                    }
+                }
+            }
+            Space(10)
         }
     }
 }
@@ -246,7 +262,7 @@ val tabs=listOf("Test","Network","History","Settings")
             val tall=LocalConfiguration.current.screenHeightDp>=875
             if(tall && r==null)Space(10)
             SpeedPanel(state,r,reduced)
-            if(tall && r==null)Space(12)
+            if(tall && r==null)Space(3)
         }
     }
     val controls:@Composable ()->Unit={
@@ -260,7 +276,7 @@ val tabs=listOf("Test","Network","History","Settings")
                 if(state.slow)Note("Still waiting for the server. You can stop at any time.")
             } else if(r==null)state.problem?.let {IssueLine(it)}
             else InsightBlock(r,model.results.collectAsStateWithLifecycle().value)
-            Space(12)
+            Space(if(r==null && !running && !gaming)3 else 12)
             if(state.problem!=Problem.OFFLINE)Action(if(running)"Stop test" else if(r!=null)"Test again" else if(state.problem!=null)"Try again" else if(gaming)"Test gaming" else "Start test",running) {
                 if(running) model.cancel() else {model.start(server,low,save,gaming);onStart()}
             }
@@ -268,13 +284,13 @@ val tabs=listOf("Test","Network","History","Settings")
                 Space(17)
                 Rule()
                 Row(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Mark(12,tint,23);Spacer(Modifier.width(10.dp))
+                    Mark(12,muted,23);Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)){
-                        Tech("SERVER",size=11)
+                        Text("Server",color=muted,fontSize=13.sp)
                         Text(selected,fontFamily=Display,fontSize=16.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                     }
                     Column(horizontalAlignment=Alignment.End){
-                        Tech("DATA LIMIT",size=11)
+                        Text("Data limit",color=muted,fontSize=13.sp)
                         Text("${if(low)12 else 192} MB + overhead",fontFamily=Display,fontSize=16.sp)
                     }
                 }

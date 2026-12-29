@@ -22,9 +22,9 @@ class RenderTest {
         ui.runOnUiThread {model.running.value=true}
         ui.onNodeWithText("Stop test").assertExists()
         ui.onNodeWithText("Ready").assertDoesNotExist()
-        ui.onNodeWithText("CONNECTING").assertExists()
+        ui.onNodeWithText("Connecting").assertExists()
         ui.runOnUiThread {model.live.value=Live("Downloading",41.0,listOf(41.0),.4f)}
-        ui.onNodeWithText("DOWNLOADING").assertExists()
+        ui.onNodeWithText("Downloading").assertExists()
         ui.onNodeWithText("Stop test").performClick()
         ui.onNodeWithText(Problem.CANCELLED.help).assertExists()
         ui.onNodeWithText("Try again").assertExists()

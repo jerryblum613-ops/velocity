@@ -16,6 +16,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.*
 
 import android.os.Bundle
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.selection.toggleable
 import kotlinx.coroutines.flow.drop
@@ -152,7 +155,10 @@ class MainActivity:ComponentActivity() {
                             Server(server){server=it}
                             Section(16,"Privacy")
                             Toggle("Save results on this device",save){save=it}
-                            Note("History includes visible network names. Exports include these names. Shared images omit them. Tests send random data to the selected server, which sees your IP address. Cloudflare may collect measurements. No analytics SDK or background monitoring.")
+                            Note("Your history stays on this device unless you export it.")
+                            Fold("What gets shared?"){
+                                Note("Exports include visible network names. Shared images omit them. Test servers see your IP address and test traffic. Cloudflare may collect measurements. No analytics SDK or background monitoring.")
+                            }
                             var confirm by remember { mutableStateOf(false) }
                             TextButton({confirm=true}) { Text("Clear saved results") }
                             if(confirm) AlertDialog({confirm=false},title={Text("Erase all saved tests?")},
@@ -160,7 +166,7 @@ class MainActivity:ComponentActivity() {
                                 dismissButton={TextButton({confirm=false}){Text("Cancel")}})
                             Fold("Download time calculator") { Calculator(result?.down?.rate?:model.latest.collectAsStateWithLifecycle().value?.down?.rate) }
                             Fold("Typeface license") { Note(remember { context.resources.openRawResource(R.raw.manrope_license).bufferedReader().use { it.readText() } }) }
-                            Space();Tech("VELOCITY   3.0.1    /    ANDROID 12+")
+                            Space();Tech("VELOCITY   4.0.0    /    ANDROID 12+")
                         }
                         }
                     }
@@ -209,19 +215,22 @@ class MainActivity:ComponentActivity() {
             val bg=scheme.background
             val fg=scheme.onSurface
             val accent=scheme.primary
-            val style=RoundedCornerShape(14.dp)
+            val style=RoundedCornerShape(21.dp)
             Column(Modifier.weight(1f).clip(style).background(bg)
                 .border(if(active)2.dp else 1.dp,if(active)tint else hair,style)
                 .selectable(active,role=Role.RadioButton){tap();select(name)}.padding(10.dp)) {
-                Canvas(Modifier.fillMaxWidth().height(74.dp)){
-                    val r=minOf(size.width*.42f,size.height*.56f)
-                    val pos=center+androidx.compose.ui.geometry.Offset(0f,r*.27f)
-                    repeat(27){i->
-                        drawArc(if(i<18)accent else fg.copy(.2f),142f+i*9.6f,7.1f,false,
-                            pos-androidx.compose.ui.geometry.Offset(r,r),androidx.compose.ui.geometry.Size(2*r,2*r),
-                            style=androidx.compose.ui.graphics.drawscope.Stroke(r*.22f))
+                Canvas(Modifier.fillMaxWidth().height(113.dp)){
+                    val r=minOf(size.width*.39f,size.height*.31f)
+                    val pos=Offset(center.x,size.height*.41f)
+                    val a=if(name=="Dynamic")scheme.tertiary else accent
+                    drawCircle(Brush.radialGradient(listOf(a.copy(.26f),Color.Transparent),pos,r*1.4f),r*1.4f,pos)
+                    drawArc(Brush.horizontalGradient(listOf(a,Color(0xffffac74))),142f,256f,false,pos-Offset(r,r),Size(2*r,2*r),style=Stroke(r*.24f,cap=StrokeCap.Round))
+                    drawLine(fg,pos-Offset(.34f*r,0f),pos+Offset(.34f*r,0f),r*.15f,StrokeCap.Round)
+                    repeat(2){i->
+                        val x=size.width*(.06f+i*.46f)
+                        drawRoundRect(fg.copy(.09f),Offset(x,size.height*.73f),Size(size.width*.42f,size.height*.18f),CornerRadius(5.dp.toPx()))
+                        drawCircle(if(i==0)a else Color(0xff579df8),size.width*.042f,Offset(x+size.width*.115f,size.height*.82f))
                     }
-                    drawCircle(fg,r*.12f,pos)
                 }
                 Row(verticalAlignment=Alignment.CenterVertically){
                     Text(name,Modifier.weight(1f),fontFamily=Display,fontSize=14.sp,color=fg)

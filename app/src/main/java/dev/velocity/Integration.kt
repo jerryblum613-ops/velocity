@@ -53,9 +53,9 @@ suspend fun share(c:Context,r:Result) {
         val x=70+i*500
         label(if(i==0) "DOWNLOAD" else "UPLOAD",x,225,30,Color.LTGRAY)
         label(t.rate.f(),x,345,if(t.rate.f().length>6)76 else 95)
-        label("Mbps",x,405,34,0xffff6542.toInt())
+        label("Mbps",x,405,34,if(i==0)0xffff6542.toInt() else 0xff71baff.toInt())
         paint.strokeWidth=6f
-        paint.color=if(i==0)0xffff6542.toInt() else Color.WHITE
+        paint.color=if(i==0)0xffff6542.toInt() else 0xff71baff.toInt()
         val samples=t.samples
         for(j in 1..samples.lastIndex) {
             fun y(k:Int)=540f-80f*(samples[k]/samples.max().coerceAtLeast(.001)).toFloat()

@@ -145,21 +145,41 @@ val errorInk @Composable get()=if(LocalNight.current)Color(0xffff8987) else Colo
     }
 }
 
-@Composable fun Readings(d:Double?,u:Double?) {
+
+val blue @Composable get()=if(LocalNight.current)Color(0xff71baff) else Color(0xff1564be)
+val violet @Composable get()=if(LocalNight.current)Color(0xffc0a1ff) else Color(0xff7041bd)
+val mint @Composable get()=if(LocalNight.current)Color(0xff55e0b1) else Color(0xff047454)
+val amber @Composable get()=if(LocalNight.current)Color(0xffffbd62) else Color(0xff935000)
+
+@Composable fun Modifier.layer(hue:Color,corner:Int=26):Modifier {
+    val shape=RoundedCornerShape(corner.dp)
+    val base=panel
+    return this.clip(shape).background(Brush.linearGradient(listOf(
+        hue.copy(if(LocalNight.current).16f else .11f).compositeOver(base),base,base)))
+        .border(1.dp,Brush.linearGradient(listOf(hue.copy(.22f),Color.Transparent,ink.copy(.06f))),shape)
+}
+@Composable fun MeasureTitle(icon:Int,name:String,color:Color) {
+    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
+        Box(Modifier.size(27.dp).background(color.copy(.13f),CircleShape),contentAlignment=Alignment.Center){
+            Mark(icon,color,18)
+        }
+        Text(name,fontFamily=Display,fontSize=15.sp,letterSpacing=(-.32).sp)
+    }
+}
+@Composable fun Readings(d:Double?,u:Double?,traces:Pair<List<Double>,List<Double>>?=null) {
     val unit=LocalUnits.current
-    Row(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
         listOf(d,u).forEachIndexed { i,v->
-            if(i==1) VerticalDivider(Modifier.height(54.dp),color=hair)
-            Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally) {
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Mark(i+8,if(i==0)tint else ink,18)
-                    Tech(if(i==0)"DOWNLOAD" else "UPLOAD")
+            val hue=if(i==0)tint else blue
+            Column(Modifier.weight(1f).layer(hue,21).padding(horizontal=14.dp,vertical=12.dp)) {
+                MeasureTitle(8+i,if(i==0)"Download" else "Upload",hue)
+                Space(4)
+                val number=v.speed(unit)
+                Row(verticalAlignment=Alignment.Bottom) {
+                    Text(number,fontFamily=Display,fontSize=if(number.length>5)25.sp else 33.sp,letterSpacing=(-1.4).sp)
+                    Text(" $unit",Modifier.padding(bottom=5.dp),fontSize=12.sp,color=muted)
                 }
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    val number=v.speed(unit)
-                    Text(number,fontFamily=Display,fontSize=if(number.length>5)24.sp else 33.sp,letterSpacing=(-1.3).sp)
-                    Tech(" $unit",size=11)
-                }
+                if(traces!=null)Graph(if(i==0)traces.first else traces.second,"Speed in Mbps",hue,height=62)
             }
         }
     }

@@ -45,13 +45,13 @@ suspend fun lookup():Double?=withTimeoutOrNull(5000L) {
     val wifi=link.kind=="Wi-Fi"
     Identity(link)
     if(link.kind=="Offline") IssueLine(Problem.OFFLINE)
-    else if(!link.validated) Note("Android hasn’t confirmed internet access. Check the connection or sign in to the network.")
+    else if(!link.validated) Note("Check the connection or sign in to the network.")
     if(wifi || link.kind=="Cellular") {
         if(wifi) PairStats("Standard",link.info["Standard"]?:"—","Link rate",link.info["Link"]?:"—")
         else PairStats("Operator",link.info["Operator"]?:"—","Radio",link.info["Radio"]?:"—")
         if(link.dbm==null)Note("Signal unavailable")
         if(signals.isNotEmpty()) {
-            Graph(signals,"Signal in dBm")
+            Graph(signals,"Signal in dBm",blue)
             Note("Range ${signals.min().toInt()} to ${signals.max().toInt()} dBm • closer to zero is stronger")
         }
         if(link.quality()=="Weak") Note(if(wifi)"Move closer to your access point and compare rooms." else "Compare reception near a window or outside.")
@@ -74,5 +74,5 @@ suspend fun lookup():Double?=withTimeoutOrNull(5000L) {
         link.info.forEach { (k,v)->Line(k,v) }
         if(wifi) Note("Link rates describe the local radio. ISP identity is unavailable without an external lookup.")
     }
-    Note("Stability in Test includes a DNS check and repeated HTTP probes.")
+    Note("For a longer check, try Stability in Test.")
 }

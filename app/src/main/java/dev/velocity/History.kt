@@ -38,7 +38,7 @@ fun csv(rows:List<Result>)=buildString {
         Tech("NO SAVED TESTS",tint)
         Text("Your first reading starts here",fontFamily=Display,fontSize=36.sp,lineHeight=40.sp,letterSpacing=(-1.8).sp)
         Space(12)
-        Note("Completed tests appear here when local history is enabled.")
+        Note("Run a test to see how your connection changes over time.")
         Space(24)
         Action("Go to Speed",action=start)
         return
@@ -57,7 +57,7 @@ fun csv(rows:List<Result>)=buildString {
             containerColor=surface) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal=20.dp)) {
                 Note(r.date()+" • "+r.network)
-                Readings(r.down.rate,r.up.rate)
+                Readings(r.down.rate,r.up.rate,r.down.samples to r.up.samples)
                 InsightBlock(r,history)
                 Details(r)
             }
@@ -81,17 +81,24 @@ fun csv(rows:List<Result>)=buildString {
     val values=remember(rows,metric){rows.asReversed().map { value(it) }}
     val secondary=remember(rows,metric){if(timing)emptyList() else rows.asReversed().map { if(metric=="Download")it.up.rate else it.down.rate }}
     var index by remember(rows,metric) { mutableIntStateOf(values.lastIndex) }
-    Space(19)
-    Tech("AVERAGE "+metric.uppercase()+"   /   "+values.size+" TESTS")
+    val hue=if(timing)violet else if(metric=="Upload")blue else tint
+    Space(13)
+    Column(Modifier.fillMaxWidth().layer(hue,28).padding(horizontal=17.dp,vertical=15.dp)){
+    MeasureTitle(if(timing)5 else if(metric=="Upload")9 else 8,"Average "+metric.lowercase(),hue)
     BigValue(if(timing)values.average().f() else values.average().speed(unit),if(timing)"ms" else unit,62)
     if(!timing) {
         Row(horizontalArrangement=Arrangement.spacedBy(18.dp)){
-            Tech("●  "+metric.uppercase(),tint)
-            Tech("○  "+if(metric=="Download")"UPLOAD" else "DOWNLOAD")
+            Tech("●  "+metric.uppercase(),hue)
+            Tech("○  "+if(metric=="Download")"UPLOAD" else "DOWNLOAD",if(metric=="Download")blue else tint)
         }
     }
-    key(rows,metric) {Graph(values,metric,selected=index,height=152,second=secondary){index=it.coerceIn(values.indices)}}
-    Line(rows.asReversed()[index].date(),format(values[index]))
+    key(rows,metric) {Graph(values,metric,hue,selected=index,height=202,second=secondary){index=it.coerceIn(values.indices)}}
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+        Text(rows.asReversed()[index].date(),Modifier.weight(1f),fontSize=14.sp,color=muted)
+        Text(format(values[index]),fontSize=18.sp,fontFamily=Display)
+    }
+    }
+    Space(12)
     Rule()
     PairStats("Best",format(if(timing)values.min() else values.max()),"Worst",format(if(timing)values.max() else values.min()))
     val scope=rememberCoroutineScope()
@@ -129,7 +136,7 @@ fun csv(rows:List<Result>)=buildString {
                 Space(5)
                 Row(verticalAlignment=Alignment.CenterVertically){
                     Mark(8,tint,18);Text(r.down.rate.speed(unit)+"  ",fontFamily=Display,fontSize=20.sp)
-                    Mark(9,ink,18);Text(r.up.rate.speed(unit),fontFamily=Display,fontSize=20.sp);Tech(" "+unit)
+                    Mark(9,blue,18);Text(r.up.rate.speed(unit),fontFamily=Display,fontSize=20.sp);Tech(" "+unit)
                 }
             }
             Checkbox(r in picked,{ picked=if(it)(picked+r).takeLast(2) else picked-r },Modifier.semantics {contentDescription="Compare "+r.date()})
@@ -157,7 +164,7 @@ fun csv(rows:List<Result>)=buildString {
                 Tech("DOWN / "+unit,tint)
                 Text(r.down.rate.speed(unit),fontFamily=Display,fontSize=32.sp,letterSpacing=(-1.3).sp)
                 Graph(r.down.samples,"Download Mbps",height=62)
-                Tech("UP / "+unit)
+                Tech("UP / "+unit,blue)
                 Text(r.up.rate.speed(unit),fontFamily=Display,fontSize=23.sp)
                 Space(8)
                 Note("Idle "+r.ping.ms())

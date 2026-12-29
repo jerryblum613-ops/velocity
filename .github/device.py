@@ -37,6 +37,10 @@ try:
     for name in ['Gaming','Stability','Wi-Fi','Network','History','Settings','Light']:
         tap(name)
         snap(name)
+        if name=='Network':
+            tap('Device')
+            snap('path-device')
+            tap('Internet')
     tap('Low data • 12 MB payload')
     rec.wait(timeout=30)
     # Profile a warm route with the recorder off and the original display dimensions.

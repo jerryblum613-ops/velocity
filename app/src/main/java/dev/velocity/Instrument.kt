@@ -120,7 +120,7 @@ import androidx.compose.ui.window.Popup
 @Composable private fun Plot(data:List<Double>,label:String,color:Color,selected:Int,
                       height:Int,second:List<Double>,gaps:Set<Int>,input:Modifier) {
     val guide=muted
-    val other=ink
+    val other=if(label=="Upload")tint else blue
     val off=LocalMotionOff.current
     val reveal=remember { Animatable(if(off)1f else 0f) }
     val marker=easing(max(0,selected).toFloat(),"sample")
@@ -145,10 +145,10 @@ import androidx.compose.ui.window.Popup
                 val p=point(list,i)
                 if(i==0 || i in gaps || (i-1) in gaps)path.moveTo(p.x,p.y) else path.lineTo(p.x,p.y)
             }
-            drawPath(path,stroke,style=Stroke((if(primary)2.5f else 1.6f).dp.toPx(),cap=StrokeCap.Round,join=StrokeJoin.Round))
+            drawPath(path,stroke,style=Stroke((if(primary)3.2f else 2.1f).dp.toPx(),cap=StrokeCap.Round,join=StrokeJoin.Round))
             if(primary && gaps.isEmpty()){
                 path.lineTo(point(list,list.lastIndex).x,h);path.lineTo(0f,h);path.close()
-                drawPath(path,Brush.verticalGradient(listOf(color.copy(.17f),Color.Transparent)))
+                drawPath(path,Brush.verticalGradient(listOf(color.copy(.31f),Color.Transparent)))
             }
             val idx=if(selected in list.indices)selected else list.lastIndex
             if(idx !in gaps){
@@ -160,16 +160,29 @@ import androidx.compose.ui.window.Popup
             }
         }
         clipRect(right=(w+10.dp.toPx())*reveal.value,left=-10.dp.toPx()) {
-            if(second.isNotEmpty()) series(second,other.copy(.65f),false)
+            if(second.isNotEmpty()) series(second,other.copy(.86f),false)
             series(data,color,true)
             gaps.forEach { if(it in data.indices)drawCircle(guide,3.dp.toPx(),Offset(point(data,it).x,h)) }
         }
     }
 }
 
-private val angles=Array(137) {
-    val a=(137+it*266.0/136)*PI/180
-    Offset(cos(a).toFloat(),sin(a).toFloat())
+// Decorative silk folds are confined to empty states. Live traces only use measurements.
+@Composable fun Silk(color:Color,end:Color,height:Int=90) {
+    Canvas(Modifier.fillMaxWidth().height(height.dp).graphicsLayer()){
+        val w=size.width
+        val h=size.height
+        val gradient=Brush.horizontalGradient(listOf(Color.Transparent,color,end,Color.Transparent))
+        repeat(23){i->
+            val f=i/22f
+            val p=Path().apply {
+                moveTo(0f,h*(.47f+.12f*f))
+                cubicTo(w*.22f,h*(1.38f-f),w*.31f,h*(-.58f+1.8f*f),w*.52f,h*.5f)
+                cubicTo(w*.68f,h*(1.29f-1.7f*f),w*.78f,h*(-.24f+f),w,h*.52f)
+            }
+            drawPath(p,gradient,alpha=.28f+.55f*f,style=Stroke((.65f+.65f*f).dp.toPx()))
+        }
+    }
 }
 @Composable fun Gauge(live:Live,reduced:Boolean) {
     val unit=LocalUnits.current
@@ -177,110 +190,89 @@ private val angles=Array(137) {
     val up=live.phase=="Uploading"
     val rate=live.rate
     val base=ink
-    val guide=muted
-    val accent=tint
     val back=surface
     val night=LocalNight.current
+    val main=when {
+        live.problem!=null -> amber
+        up -> blue
+        ready || live.phase=="Downloading" -> tint
+        else -> violet
+    }
+    val end=when {
+        up -> Color(0xff56e3e6)
+        main==violet -> Color(0xffee91ee)
+        else -> Color(0xffffb366)
+    }
     val fraction=(ln(1+(rate?:0.0))/ln(2501.0)).toFloat().coerceIn(0f,1f)
-    val sweep=key(up){easing(if(ready)0f else fraction,"sweep")}
-    val animated=key(live.phase){animateFloatAsState((rate?:0.0).toFloat(),if(reduced)snap() else tween(185,easing=LinearEasing),label="rate")}
-    val paint=remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        textAlign=android.graphics.Paint.Align.CENTER
-        typeface=android.graphics.Typeface.MONOSPACE
-    } }
-    BoxWithConstraints(Modifier.fillMaxWidth().wrapContentWidth().widthIn(max=444.dp).fillMaxWidth().aspectRatio(1.14f),
+    val sweep=easing(fraction,"throughput")
+    val animated=animateFloatAsState((rate?:0.0).toFloat(),if(reduced)snap() else tween(160,easing=LinearEasing),label="rate")
+    BoxWithConstraints(Modifier.fillMaxWidth().wrapContentWidth().widthIn(max=444.dp).fillMaxWidth().aspectRatio(1.21f),
         contentAlignment=Alignment.Center) {
         val width=maxWidth.value
-        @Composable fun Rim(dynamic:Boolean) {
         Canvas(Modifier.fillMaxSize().graphicsLayer()) {
             val w=size.width
-            val c=Offset(w*.5f,w*.495f)
-            val start=137f
-            val ticks=angles
-            fun pos(t:Float,r:Float):Offset {
-                val angle=(start+t*266f)*PI/180
-                return c+Offset(cos(angle).toFloat(),sin(angle).toFloat())*w*r
+            val c=Offset(w*.5f,w*.46f)
+            val radius=w*.397f
+            val start=142f
+            val origin=c-Offset(radius,radius)
+            val bounds=Size(2*radius,2*radius)
+            val gradient=Brush.horizontalGradient(listOf(main,androidx.compose.ui.graphics.lerp(main,end,.38f),end))
+            drawCircle(Brush.radialGradient(listOf(main.copy(.018f),main.copy(if(night).17f else .12f),Color.Transparent),
+                c,w*.5f),w*.5f,c)
+            drawArc(base.copy(.085f),start,256f,false,origin,bounds,style=Stroke(.086f*w,cap=StrokeCap.Round))
+            if(ready && live.problem==null){
+                drawArc(gradient,start,256f,false,origin,bounds,style=Stroke(.085f*w,cap=StrokeCap.Round))
+                drawArc(Color.White.copy(.27f),start,256f,false,origin-Offset(.036f*w,.036f*w),
+                    Size(bounds.width+.072f*w,bounds.height+.072f*w),style=Stroke(.0035f*w,cap=StrokeCap.Round))
             }
-            val f=if(dynamic)sweep.value else 0f
-            val active=if(up)base else accent
-            val rim=if(night)Color(0xff36373b) else Color(0xffd0ccc7)
-            // Stippled inner field with a clear center for the readout.
-            if(!dynamic)for(y in -15..15) for(x in -16..16) {
-                val r2=x*x+y*y
-                if(r2 in 155..243 && abs(y)>5) {
-                    drawCircle(base.copy(if(night).16f else .18f),w*.0021f,c+Offset(x*w*.021f,y*w*.021f))
-                }
-            }
-            val radius=w*.432f
-            val bounds=Size(radius*2,radius*2)
-            val corner=c-Offset(radius,radius)
-            repeat(if(dynamic)ceil(f*68).toInt().coerceIn(0,68) else 68) { i->
-                val t=i/68f
-                val lit=t<f
-                val strength=if(i%4==0).96f else .76f
-                drawArc(if(lit)active else rim.copy(strength),start+t*266,3.16f,false,
-                    corner,bounds,style=Stroke(w*.073f))
-            }
-            if(f>0) {
-                val r=w*.386f
-                drawArc(active,start,266*f,false,c-Offset(r,r),Size(2*r,2*r),style=Stroke(w*.006f))
-            }
-            repeat(if(dynamic)(f*136+1).toInt().coerceIn(0,137) else 137) { i->
-                val t=i/136f
-                drawLine(if(t<=f)active else guide.copy(if(i%8==0) .9f else .52f),
-                    c+ticks[i]*(w*.477f),c+ticks[i]*(w*if(i%8==0).497f else .485f),if(i%8==0)w*.004f else w*.002f)
-            }
-            if(!dynamic){
-            paint.textSize=w*.032f
-            paint.color=guide.toArgb()
-            (if(unit=="Mbps")listOf(0,1,10,50,250,1000,2500) else listOf(0,10,50,250,1000,2500)).forEach { speed->
-                val t=(ln(speed+1.0)/ln(2501.0)).toFloat()
-                val p=pos(t,.352f)
-                val label=when(unit){
-                    "Gbps"->(speed/1000.0).toString().removeSuffix(".0")
-                    "MB/s"->(speed/8.0).toString().removeSuffix(".0")
-                    else->speed.toString()
-                }
-                drawContext.canvas.nativeCanvas.drawText(label,p.x,p.y+paint.textSize*.33f,paint)
-            }
-            } else {
-            drawLine(back,pos(f,.393f),pos(f,.493f),w*.017f)
-            drawLine(active,pos(f,.387f),pos(f,.494f),w*.010f)
-            drawCircle(active,w*.009f,pos(f,.38f))
+            repeat(65){i->
+                val a=(start+i*4)*PI/180.0
+                val v=Offset(cos(a).toFloat(),sin(a).toFloat())
+                val major=i%8==0
+                drawLine(base.copy(if(major).68f else .32f),c+v*(w*.336f),c+v*(w*if(major).305f else .323f),
+                    if(major)w*.005f else w*.003f,StrokeCap.Round)
+                if(major)drawCircle(main.copy(.8f),w*.004f,c+v*(w*.469f))
             }
         }
+        if(!ready && (rate!=null || live.phase=="Downloading" || up)){
+            Canvas(Modifier.fillMaxSize()) {
+                val w=size.width
+                val c=Offset(w*.5f,w*.46f)
+                val radius=w*.397f
+                val f=sweep.value.coerceIn(0f,1f)
+                val a=(142+256*f)*PI/180.0
+                val cursor=c+Offset(cos(a).toFloat(),sin(a).toFloat())*radius
+                drawArc(Brush.horizontalGradient(listOf(main,end)),142f,256f*f,false,
+                    c-Offset(radius,radius),Size(2*radius,2*radius),style=Stroke(.085f*w,cap=StrokeCap.Round))
+                drawCircle(back,w*.034f,cursor)
+                drawCircle(main,w*.02f,cursor)
+            }
         }
-        Rim(false)
-        Rim(true)
-        Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.padding(top=(width*.077f).dp)) {
-            if(ready) {
-                Mark(4,accent,38)
-                Text(live.problem?.title?:"Ready",fontFamily=Display,fontSize=(width*if(live.problem!=null).105f else .176f).coerceAtMost(78f).sp,
-                    letterSpacing=if(live.problem!=null)(-1.55).sp else (-3.8).sp,lineHeight=(width*.214f).sp)
-                Tech("SPEED  /  $unit",guide)
+        Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.padding(top=(width*.062f).dp)){
+            if(ready){
+                Mark(if(live.problem==null)4 else 12,main,34)
+                val font=width*if(live.problem!=null).096f else .169f
+                Text(live.problem?.title?:"Ready",fontFamily=Display,fontSize=font.sp,
+                    letterSpacing=(-font*.055f).sp,lineHeight=(font*1.18f).sp)
+                Text(if(live.problem==null)"Internet speed" else "Speed test",color=muted,fontSize=16.sp)
             } else {
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Mark(if(rate==null)5 else if(up)9 else 8,accent,17)
-                    Crossfade(live.phase,animationSpec=if(reduced)snap() else tween(Motion.touch),label="stage") {
-                        Tech(it.uppercase(),accent)
-                    }
-                }
+                MeasureTitle(if(rate==null && !up)5 else if(up)9 else 8,live.phase,main)
                 DialDigits(rate,animated,unit,up,live,width)
-                Tech(if(rate!=null || up || live.phase=="Downloading")unit else if(live.phase=="Connecting")"SERVER" else "ms",base,15)
+                Text(if(rate!=null || up || live.phase=="Downloading")unit else if(live.phase=="Connecting")"Finding a server" else "ms",fontSize=16.sp,color=muted)
             }
         }
-        if(!ready) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth(.375f)) {
-            if(live.trace.isNotEmpty())Graph(live.trace,"Live goodput in Mbps",if(up)ink else tint,height=59)
-            else if(live.timing.isNotEmpty())Graph(live.timing,"Idle latency in ms",height=59)
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth(if(ready).56f else .49f)) {
+            if(ready)Silk(main,if(live.problem!=null)main else violet,(width*.176f).toInt())
+            else if(live.trace.isNotEmpty())Graph(live.trace,"Live goodput in Mbps",main,height=(width*.18f).toInt())
+            else if(live.timing.isNotEmpty() && live.phase=="Idle latency")Graph(live.timing,"Idle latency in ms",violet,height=(width*.18f).toInt())
         }
     }
 }
-
 @Composable fun SignalBars(dbm:Int?,wifi:Boolean=true) {
     val min=if(wifi)-96 else -132
     val max=if(wifi)-38 else -72
     val level=easing(if(dbm==null)0f else ((dbm-min).toFloat()/(max-min)).coerceIn(.02f,1f),"signal")
-    val high=tint
+    val high=when {dbm==null->muted;dbm<if(wifi)-75 else -110->amber;else->mint}
     val low=ink.copy(.14f)
     Canvas(Modifier.fillMaxWidth().height(79.dp).semantics {contentDescription=dbm?.let{"$it dBm"}?:"Signal unavailable"}) {
         val step=size.width/42
@@ -298,7 +290,7 @@ private val angles=Array(137) {
 @Composable private fun DialDigits(rate:Double?,animated:State<Float>,unit:String,up:Boolean,live:Live,width:Float) {
     val number=if(rate!=null)animated.value.toDouble().speed(unit)
         else if(up || live.phase=="Downloading")"···" else live.ping?.f()?:"···"
-    val font=min(98f,width*min(.253f,1.01f/number.length))
+    val font=min(96f,width*min(.225f,.88f/number.length))
     Text(number,fontFamily=Display,fontSize=font.sp,lineHeight=(font*1.19f).sp,
         letterSpacing=(-font*.045f).sp,maxLines=1)
 }

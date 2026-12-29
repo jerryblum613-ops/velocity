@@ -102,7 +102,7 @@ import kotlin.math.ceil
         active=!active
     }
     Spacer(Modifier.height(14.dp))
-    Note("Keep this view open. One HTTP probe per second to ${server.removePrefix("https://")}. Slow responses can extend the test.")
+    Note("Stay here while we check about once a second. Slow replies can extend the test.")
     if(dns.isNotEmpty()) Line("DNS · example.com",dns)
 }
 
@@ -119,24 +119,18 @@ import kotlin.math.ceil
         Tech("WI-FI  /  DISCONNECTED")
         Text("Connect to Wi-Fi",fontFamily=Display,fontSize=33.sp,letterSpacing=(-1.3).sp)
         Space(12)
-        Note("Use a Wi-Fi connection to measure coverage. If a VPN hides the radio, Android may withhold signal information.")
+        Note("Join a Wi-Fi network to find the best spots at home. A VPN may hide signal details.")
         Space(24)
         Action("Open Wi-Fi settings") {
             c.startActivity(android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS))
         }
         return
     }
-    Space(10)
-    Tech(link.name.uppercase(),tint)
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-        AnimatedMetric(dbm?.toDouble(),"dBm",{kotlin.math.round(it).toInt().toString()},77)
-        if(dbm!=null)Text(link.quality(),fontFamily=Display,fontSize=20.sp)
-    }
-    SignalBars(dbm)
+    CoverageHero(link)
     PairStats("Generation",link.info["Standard"]?:"—","Channel",link.info["Channel"]?:"—")
     Tech(link.info["Band"]?:"Band unavailable")
     Space(10)
-    if(signals.isNotEmpty()) Graph(signals,"Signal in dBm",height=90)
+    if(signals.isNotEmpty()) Graph(signals,"Signal in dBm",blue,height=105)
     Rule()
     MapGrid(grid,dbm,last,{last=it}) { net==cm.activeNetwork }
     Fold("Wi-Fi details") {

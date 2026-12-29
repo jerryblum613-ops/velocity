@@ -40,7 +40,7 @@ fun Result.advice()=buildList {
     val unit=LocalUnits.current
 
     Space(16)
-    Note("Estimates for this test path. Actual services, devices and competing traffic can change performance.")
+
     if(showTiming) {
     PairStats("Idle latency",r.ping.ms(),"Jitter",r.jitter.ms())
     }
@@ -54,11 +54,12 @@ fun Result.advice()=buildList {
     Fold("Throughput graphs") {
     listOf(r.down,r.up).forEachIndexed { i,t->
         Line(if(i==0)"Download" else "Upload",t.rate.speed(unit)+" "+unit)
-        Graph(t.samples,"Speed in Mbps",if(i==0)tint else muted)
+        Graph(t.samples,"Speed in Mbps",if(i==0)tint else blue)
         Note("Peak sample  ${t.samples.maxOrNull().speed(unit)} $unit")
     }
     }
     Fold("Activity estimates") {
+    Note("These estimates depend on the service and other devices sharing your connection.")
     uses.forEach { Line(it.title,r.reason(it)) }
     }
     Fold("Technical details") {

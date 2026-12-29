@@ -116,9 +116,14 @@ object Motion {
     val off=LocalMotionOff.current
     val entry=remember(r.time){Animatable(if(off)1f else 0f)}
     LaunchedEffect(entry){entry.animateTo(1f,tween(Motion.finish))}
+    val hue=when {
+        (r.penalty()?:0.0)>=50 || r.jitter>25 || r.ping>100 || r.up.rate<5 || r.down.rate<5 -> amber
+        r.gaming -> violet
+        else -> mint
+    }
     Row(Modifier.fillMaxWidth().graphicsLayer{alpha=entry.value;translationY=(1-entry.value)*12.dp.toPx()}
-        .background(panel,RoundedCornerShape(15.dp)).padding(15.dp)) {
-        Mark(5,tint,23)
+        .layer(hue,20).padding(15.dp)) {
+        Mark(5,hue,23)
         Spacer(Modifier.width(12.dp))
         Column {
             Text(finding.title,fontFamily=Display,fontSize=19.sp,lineHeight=23.sp,letterSpacing=(-.5).sp)
