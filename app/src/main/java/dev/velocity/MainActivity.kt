@@ -160,7 +160,7 @@ class MainActivity:ComponentActivity() {
                                 dismissButton={TextButton({confirm=false}){Text("Cancel")}})
                             Fold("Download time calculator") { Calculator(result?.down?.rate?:model.latest.collectAsStateWithLifecycle().value?.down?.rate) }
                             Fold("Typeface license") { Note(remember { context.resources.openRawResource(R.raw.manrope_license).bufferedReader().use { it.readText() } }) }
-                            Space();Tech("VELOCITY   3.0.0    /    ANDROID 12+")
+                            Space();Tech("VELOCITY   3.0.1    /    ANDROID 12+")
                         }
                         }
                     }

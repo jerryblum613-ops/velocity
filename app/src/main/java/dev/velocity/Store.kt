@@ -21,6 +21,13 @@ val gson=Gson()
 class Model(val app:Application):AndroidViewModel(app) {
     val prefs=app.getSharedPreferences("velocity",0)
     private val db=Room.databaseBuilder(app,Archive::class.java,"results.db").build()
+    init {
+        // Cancellation is asynchronous. A Room query can still own a cursor in onCleared.
+        // Wait for every child of this scope to finish before releasing SQLite.
+        viewModelScope.coroutineContext.job.invokeOnCompletion {
+            db.queryExecutor.execute { db.close() }
+        }
+    }
     private val cache=mutableMapOf<Long,Result>()
     val results=db.tests().all().map { rows ->
         cache.keys.retainAll(rows.mapTo(hashSetOf()){it.time})
@@ -127,5 +134,5 @@ class Model(val app:Application):AndroidViewModel(app) {
             }
         }
     }
-    override fun onCleared() { job?.cancel();engine?.stop();db.close() }
+    override fun onCleared() { job?.cancel();engine?.stop() }
 }
