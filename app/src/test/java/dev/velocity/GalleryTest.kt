@@ -57,6 +57,32 @@ class GalleryTest {
         b.recycle()
         Assert.assertTrue(name,out.length()>12000)
     }
+    @Test fun launcherSnapshots(){
+        val c=ui.activity
+        val host=android.widget.FrameLayout(c)
+        fun draw(kind:Snapshot){
+            val view=renderWidget(c,kind).apply(c,host)
+            val width=if(kind==Snapshot.QUICK)300 else 900
+            val exact=android.view.View.MeasureSpec.EXACTLY
+            view.measure(android.view.View.MeasureSpec.makeMeasureSpec(width,exact),android.view.View.MeasureSpec.makeMeasureSpec(330,exact))
+            view.layout(0,0,width,330)
+            val b=Bitmap.createBitmap(width,330,Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(b))
+            val file=File("build/renders/widget-$kind.png")
+            file.parentFile.mkdirs()
+            file.outputStream().use { b.compress(Bitmap.CompressFormat.PNG,100,it) }
+            Assert.assertTrue(file.length()>1000)
+        }
+        ui.runOnUiThread {
+            val p=c.getSharedPreferences("velocity",0)
+            widget(c,result,trace)
+            cacheReliability(c,listOf(19.0,null,160.0)+idle+idle)
+            p.edit().putString("wifi","-52").putLong("wifiAt",result.time).apply()
+            Snapshot.entries.forEach { draw(it) }
+            widget(c,null)
+            Assert.assertFalse(p.contains("replies") || p.contains("wifi") || p.contains("down"))
+        }
+    }
     @Test fun allScreens() {
         fun tap(label:String) {ui.onNodeWithText(label).performClick();ui.waitForIdle()}
         for(theme in listOf("Dark","Light")) {
@@ -148,6 +174,7 @@ class GalleryTest {
                 val plot=ui.onNode(hasContentDescription("Download, range",substring=true))
                 plot.performTouchInput { swipeLeft() }
                 ui.waitForIdle()
+                ui.onNodeWithText("Selected download").assertExists()
                 snap("$t-sample-scrub")
                 plot.performTouchInput { pinch(centerLeft+androidx.compose.ui.geometry.Offset(width*.4f,0f),
                     centerRight-androidx.compose.ui.geometry.Offset(width*.4f,0f),centerLeft,centerRight) }

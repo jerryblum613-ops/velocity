@@ -25,7 +25,7 @@ import kotlin.math.ceil
 
 @Composable fun Stability(server:String,reduced:Boolean) {
     val c=LocalContext.current
-    val haptic=LocalHapticFeedback.current
+    val completion=VelocityHaptics.complete()
     var active by remember { mutableStateOf(false) }
     var total by rememberSaveable { mutableIntStateOf(60) }
     var readings by remember { mutableStateOf(listOf<Double?>()) }
@@ -81,13 +81,14 @@ import kotlin.math.ceil
             readings=readings+value
             if(it<total-1) delay((1000-(System.nanoTime()-t)/1000000).coerceAtLeast(0))
         }
+        withContext(Dispatchers.IO){cacheReliability(c,readings)}
         status=when {
             readings.all {it==null}->"No server replies. Check internet access or try a different server."
             readings.any {it==null}->"Some probes failed. Repeat on another connection to narrow down the cause."
             else->"All $total probes returned a response."
         }
         active=false
-        if(!reduced) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        if(!reduced) completion()
     }
     val failed=readings.count {it==null}
     StabilityScope(readings,total,elapsed,ready=!active && readings.isEmpty())
@@ -130,10 +131,10 @@ import kotlin.math.ceil
     PairStats("Generation",link.info["Standard"]?:"—","Channel",link.info["Channel"]?:"—")
     Tech(link.info["Band"]?:"Band unavailable")
     Space(10)
-    if(signals.isNotEmpty()) Graph(signals,"Signal in dBm",blue,height=105)
+    if(signals.isNotEmpty()) VelocityInteractiveChart(signals,"Signal in dBm",blue,height=105)
     Rule()
     MapGrid(grid,dbm,last,{last=it}) { net==cm.activeNetwork }
-    Fold("Wi-Fi details") {
+    VelocityWidget("Wi-Fi details") {
         Note("dBm measures received power. A drop of 10 dB means one tenth the power. Channel and band describe which frequencies carry your connection.")
         link.info.forEach { (k,v)->Line(k,v) }
     }

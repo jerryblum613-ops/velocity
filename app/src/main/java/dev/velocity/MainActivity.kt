@@ -70,7 +70,7 @@ class MainActivity:ComponentActivity() {
     }
     val dark=theme=="Dark" || (theme=="Dynamic" && isSystemInDarkTheme())
     val off=systemReduced() || reduced
-    val colors=palette(theme)
+    val colors=animatedPalette(palette(theme),off)
     LaunchedEffect(context,dark) {
         val window=(context as? android.app.Activity)?.window
         if(window!=null) androidx.core.view.WindowCompat.getInsetsController(window,window.decorView).apply {
@@ -87,7 +87,7 @@ class MainActivity:ComponentActivity() {
     val walking=tab==0 && mode=="Wi-Fi"
     val running by model.running.collectAsStateWithLifecycle()
     val result by model.result.collectAsStateWithLifecycle()
-    val haptics=LocalHapticFeedback.current
+    val view=LocalView.current
     val quiet by rememberUpdatedState(off)
     val snackbar=remember {SnackbarHostState()}
     val scope=rememberCoroutineScope()
@@ -99,7 +99,7 @@ class MainActivity:ComponentActivity() {
         if(tab==1 || monitor || walking) fresh.dbm?.let { signals=(signals+it.toDouble()).takeLast(120) }
     }
     LaunchedEffect(model) {
-        launch {model.result.drop(1).collect { if(it!=null && !quiet) haptics.performHapticFeedback(HapticFeedbackType.LongPress) }}
+        launch {model.result.drop(1).collect { if(it!=null && !quiet) view.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM) }}
         model.notice.collect { if(it.isNotEmpty()){snackbar.showSnackbar(it);model.notice.compareAndSet(it,"")} }
     }
     LaunchedEffect(home) {if(running) mode=if(model.gaming.value)"Gaming" else "Speed"}
@@ -121,7 +121,7 @@ class MainActivity:ComponentActivity() {
                 val previous=remember {mutableIntStateOf(tab)}
                 val direction=remember(tab){(tab-previous.intValue).coerceIn(-1,1)}
                 SideEffect {previous.intValue=tab}
-                val enter=remember(tab,theme,off){Animatable(if(off)1f else .8f)}
+                val enter=remember(tab,off){Animatable(if(off)1f else .8f)}
                 LaunchedEffect(enter){enter.animateTo(1f,tween(170))}
                 Column(Modifier.padding(insets).fillMaxSize().wrapContentWidth().widthIn(max=850.dp)
                     .fillMaxWidth().verticalScroll(scrolls[tab]).padding(horizontal=20.dp).padding(bottom=24.dp)) {
@@ -131,7 +131,7 @@ class MainActivity:ComponentActivity() {
                         0->{
                             ModeBar(mode,running) {
                                 mode=it;top(0)
-                                if(!off) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                if(!off) view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                             }
                             when(mode) {
                                 "Wi-Fi" -> Coverage(link,signals,off)
@@ -142,7 +142,12 @@ class MainActivity:ComponentActivity() {
                                 }
                             }
                         }
-                        1->NetworkPage(link,signals,changes)
+                        1->{
+                            val activity by model.live.collectAsStateWithLifecycle()
+                            CompositionLocalProvider(LocalFlow provides if(running)activity.flowDirection() else -1){
+                                NetworkPage(link,signals,changes)
+                            }
+                        }
                         2->History(model.results.collectAsStateWithLifecycle().value) {if(!running)mode="Speed";tab=0;top(0)}
                         3->{
                             Heading("Appearance")
@@ -156,7 +161,7 @@ class MainActivity:ComponentActivity() {
                             Section(16,"Privacy")
                             Toggle("Save results on this device",save){save=it}
                             Note("Your history stays on this device unless you export it.")
-                            Fold("What gets shared?"){
+                            VelocityWidget("What gets shared?"){
                                 Note("Exports include visible network names. Shared images omit them. Test servers see your IP address and test traffic. Cloudflare may collect measurements. No analytics SDK or background monitoring.")
                             }
                             var confirm by remember { mutableStateOf(false) }
@@ -164,8 +169,8 @@ class MainActivity:ComponentActivity() {
                             if(confirm) AlertDialog({confirm=false},title={Text("Erase all saved tests?")},
                                 confirmButton={TextButton({model.clear();confirm=false}){Text("Erase")}},
                                 dismissButton={TextButton({confirm=false}){Text("Cancel")}})
-                            Fold("Download time calculator") { Calculator(result?.down?.rate?:model.latest.collectAsStateWithLifecycle().value?.down?.rate) }
-                            Fold("Typeface license") { Note(remember { context.resources.openRawResource(R.raw.manrope_license).bufferedReader().use { it.readText() } }) }
+                            VelocityWidget("Download time calculator") { Calculator(result?.down?.rate?:model.latest.collectAsStateWithLifecycle().value?.down?.rate) }
+                            VelocityWidget("Typeface license") { Note(remember { context.resources.openRawResource(R.raw.manrope_license).bufferedReader().use { it.readText() } }) }
                             Space();Tech("VELOCITY   4.0.0    /    ANDROID 12+")
                         }
                         }
@@ -176,9 +181,10 @@ class MainActivity:ComponentActivity() {
     }
 }
 @Composable fun Toggle(title:String,on:Boolean,change:(Boolean)->Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min=52.dp).toggleable(on,role=Role.Switch,onValueChange=change),verticalAlignment=Alignment.CenterVertically) {
+    val tap=pulse()
+    Row(Modifier.fillMaxWidth().heightIn(min=52.dp).toggleable(on,role=Role.Switch,onValueChange={tap();change(it)}),verticalAlignment=Alignment.CenterVertically) {
         Text(title,Modifier.weight(1f),fontFamily=Display,fontSize=16.sp)
-        Switch(on,null,Modifier,colors=SwitchDefaults.colors(checkedTrackColor=tint,checkedThumbColor=Carbon,uncheckedTrackColor=panel,uncheckedBorderColor=muted))
+        VelocitySwitch(on)
     }
 }
 @Composable fun Server(server:String,select:(String)->Unit) {
@@ -201,7 +207,7 @@ class MainActivity:ComponentActivity() {
 @Composable fun Section(icon:Int,label:String) {
     Space(21);Rule();Space(16)
     Row(verticalAlignment=Alignment.CenterVertically){
-        Mark(icon,tint,21);Spacer(Modifier.width(10.dp))
+        VelocityIcon(icon,tint,21);Spacer(Modifier.width(10.dp))
         Text(label,fontFamily=Display,fontSize=20.sp,letterSpacing=(-.7).sp)
     }
     Space(12)
@@ -234,7 +240,7 @@ class MainActivity:ComponentActivity() {
                 }
                 Row(verticalAlignment=Alignment.CenterVertically){
                     Text(name,Modifier.weight(1f),fontFamily=Display,fontSize=14.sp,color=fg)
-                    if(active)Mark(14,accent,16)
+                    if(active)VelocityIcon(14,accent,16)
                 }
             }
         }

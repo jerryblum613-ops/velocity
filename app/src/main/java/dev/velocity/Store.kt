@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.*
 @Dao interface Tests {
     @Query("SELECT * FROM Record ORDER BY time DESC") fun all():Flow<List<Record>>
     @Query("SELECT * FROM Record ORDER BY time DESC LIMIT 1") fun newest():Flow<Record?>
+    @Query("SELECT * FROM Record ORDER BY time DESC LIMIT 24") suspend fun recent():List<Record>
     @Insert suspend fun add(item:Record)
     @Query("DELETE FROM Record") suspend fun clear()
 }
@@ -52,7 +53,7 @@ class Model(val app:Application):AndroidViewModel(app) {
             db.tests().clear()
             result.value=null
             if(!running.value)live.value=Live()
-            widget(app,null)
+            withContext(Dispatchers.IO){ widget(app,null) }
             notice.value="Saved results cleared"
         }
     }
@@ -116,7 +117,7 @@ class Model(val app:Application):AndroidViewModel(app) {
                     try {
                         withContext(Dispatchers.IO) {
                             db.tests().add(Record(r.time,gson.toJson(r)))
-                            widget(app,r)
+                            widget(app,r,db.tests().recent().asReversed().mapNotNull {row->runCatching {gson.fromJson(row.json,Result::class.java).down.rate}.getOrNull()})
                         }
                     } catch(e:Exception) {
                         if(isActive && ticket==sequence)notice.value="Test complete. Check History before leaving this result."

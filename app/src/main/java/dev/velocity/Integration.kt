@@ -11,7 +11,7 @@ import androidx.core.content.FileProvider
 import java.io.File
 import java.util.Date
 
-private fun Context.openApp()=PendingIntent.getActivity(this,0,
+internal fun Context.openApp()=PendingIntent.getActivity(this,0,
     Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
     PendingIntent.FLAG_IMMUTABLE)
 class QuickTest:TileService() {
@@ -21,20 +21,6 @@ class QuickTest:TileService() {
         if(Build.VERSION.SDK_INT>=34) startActivityAndCollapse(openApp())
         else startActivityAndCollapse(Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
-}
-class Latest:AppWidgetProvider() {
-    override fun onUpdate(context:Context,manager:AppWidgetManager,ids:IntArray) { widget(context,update=false) }
-}
-fun widget(c:Context,r:Result?=null,update:Boolean=true) {
-    val prefs=c.getSharedPreferences("velocity",0)
-    if(update) prefs.edit().putLong("latestTime",r?.time?:0L).putString("latest",r?.let { "↓ ${it.down.rate.f()}    ↑ ${it.up.rate.f()} Mbps" }).apply()
-    val views=RemoteViews(c.packageName,R.layout.latest)
-    val stamp=prefs.getLong("latestTime",0L)
-    val title=if(stamp>0) "VELOCITY  /  "+java.text.SimpleDateFormat("MMM d, HH:mm",java.util.Locale.getDefault()).format(Date(stamp)) else "Velocity"
-    views.setTextViewText(R.id.widget_header,title)
-    views.setTextViewText(R.id.latest,prefs.getString("latest","Start a test"))
-    views.setOnClickPendingIntent(R.id.widget,c.openApp())
-    AppWidgetManager.getInstance(c).updateAppWidget(ComponentName(c,Latest::class.java),views)
 }
 suspend fun share(c:Context,r:Result) {
     val uri=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {

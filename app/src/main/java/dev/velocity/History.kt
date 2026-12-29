@@ -1,6 +1,8 @@
 package dev.velocity
 
 import androidx.compose.foundation.*
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -69,7 +71,7 @@ fun csv(rows:List<Result>)=buildString {
         history.filter { (type=="All" || it.transport==type) && (network=="All networks" || it.network==network) && it.time>=since }
     }
     Chips(listOf("All time")+days.keys,range){range=it}
-    Fold(if(type=="All" && network=="All networks") "Filter by network" else "$type · $network") {
+    VelocityWidget(if(type=="All" && network=="All networks") "Filter by network" else "$type · $network") {
     Chips(listOf("All")+history.map { it.transport }.distinct(),type){type=it}
     Chips(listOf("All networks")+history.map { it.network }.distinct(),network){network=it}
     }
@@ -80,19 +82,31 @@ fun csv(rows:List<Result>)=buildString {
     fun format(v:Double)=if(timing)v.ms() else v.speed(unit)+" "+unit
     val values=remember(rows,metric){rows.asReversed().map { value(it) }}
     val secondary=remember(rows,metric){if(timing)emptyList() else rows.asReversed().map { if(metric=="Download")it.up.rate else it.down.rate }}
-    var index by remember(rows,metric) { mutableIntStateOf(values.lastIndex) }
+    var inspected by remember(rows) {mutableStateOf(false)}
+    var index by remember(rows) { mutableIntStateOf(values.lastIndex) }
     val hue=if(timing)violet else if(metric=="Upload")blue else tint
     Space(13)
     Column(Modifier.fillMaxWidth().layer(hue,28).padding(horizontal=17.dp,vertical=15.dp)){
-    MeasureTitle(if(timing)5 else if(metric=="Upload")9 else 8,"Average "+metric.lowercase(),hue)
-    BigValue(if(timing)values.average().f() else values.average().speed(unit),if(timing)"ms" else unit,62)
+    MeasureTitle(if(timing)21 else if(metric=="Upload")9 else 8,(if(inspected)"Selected " else "Average ")+metric.lowercase(),hue)
+    VelocityAnimatedNumber(if(inspected)values[index] else values.average(),if(timing)"ms" else unit,{if(timing)it.f() else it.speed(unit)},62)
     if(!timing) {
         Row(horizontalArrangement=Arrangement.spacedBy(18.dp)){
             Tech("●  "+metric.uppercase(),hue)
             Tech("○  "+if(metric=="Download")"UPLOAD" else "DOWNLOAD",if(metric=="Download")blue else tint)
         }
     }
-    key(rows,metric) {Graph(values,metric,hue,selected=index,height=202,second=secondary){index=it.coerceIn(values.indices)}}
+    val quiet=LocalMotionOff.current
+    key(rows) {
+        Crossfade(metric,animationSpec=if(quiet)snap() else tween(VelocityMotion.change),label="metric"){m->
+            val set=remember(m,rows){values}
+            val overlay=remember(m,rows){secondary}
+            val line=when(m){"Download"->tint;"Upload"->blue;else->violet}
+            VelocityInteractiveChart(set,m,line,selected=index,height=202,second=overlay){
+                inspected=true;index=it.coerceIn(values.indices)
+            }
+        }
+    }
+    if(inspected) TextButton({inspected=false;index=values.lastIndex}){Text("Show average")}
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
         Text(rows.asReversed()[index].date(),Modifier.weight(1f),fontSize=14.sp,color=muted)
         Text(format(values[index]),fontSize=18.sp,fontFamily=Display)
@@ -100,6 +114,11 @@ fun csv(rows:List<Result>)=buildString {
     }
     Space(12)
     Rule()
+    VelocityWidget("Response history") {
+        val recent=rows.take(60).asReversed()
+        Note("Idle latency for the last ${recent.size} saved tests. Only completed tests are saved.")
+        VelocityMosaic(recent.map{it.ping},recent.size,"Test"){"  ·  "+recent[it].date()}
+    }
     PairStats("Best",format(if(timing)values.min() else values.max()),"Worst",format(if(timing)values.max() else values.min()))
     val scope=rememberCoroutineScope()
     var status by remember { mutableStateOf("") }
@@ -135,15 +154,15 @@ fun csv(rows:List<Result>)=buildString {
                 Tech(r.date()+if(r.gaming)"  /  GAMING" else "",size=11)
                 Space(5)
                 Row(verticalAlignment=Alignment.CenterVertically){
-                    Mark(8,tint,18);Text(r.down.rate.speed(unit)+"  ",fontFamily=Display,fontSize=20.sp)
-                    Mark(9,blue,18);Text(r.up.rate.speed(unit),fontFamily=Display,fontSize=20.sp);Tech(" "+unit)
+                    VelocityIcon(8,tint,18);Text(r.down.rate.speed(unit)+"  ",fontFamily=Display,fontSize=20.sp)
+                    VelocityIcon(9,blue,18);Text(r.up.rate.speed(unit),fontFamily=Display,fontSize=20.sp);Tech(" "+unit)
                 }
             }
             Checkbox(r in picked,{ picked=if(it)(picked+r).takeLast(2) else picked-r },Modifier.semantics {contentDescription="Compare "+r.date()})
         }
     }
     if(rows.size>limit) TextButton({limit+=30}) { Text("More tests") }
-    Fold("Compare networks and ranges") {
+    VelocityWidget("Compare networks and ranges") {
 
     Note("Stability proxy • ${rows.count { it.jitter<15 } *100/rows.size}% of saved tests below 15 ms jitter. Interrupted tests are excluded.")
     Heading("By connection")
@@ -163,16 +182,16 @@ fun csv(rows:List<Result>)=buildString {
                 Space(10)
                 Tech("DOWN / "+unit,tint)
                 Text(r.down.rate.speed(unit),fontFamily=Display,fontSize=32.sp,letterSpacing=(-1.3).sp)
-                Graph(r.down.samples,"Download Mbps",height=62)
+                VelocityInteractiveChart(r.down.samples,"Download Mbps",height=62)
                 Tech("UP / "+unit,blue)
                 Text(r.up.rate.speed(unit),fontFamily=Display,fontSize=23.sp)
-                Graph(r.up.samples,"Upload Mbps",blue,height=62)
+                VelocityInteractiveChart(r.up.samples,"Upload Mbps",blue,height=62)
                 Space(8)
                 Rule()
                 Space(10)
                 Tech("LATENCY",violet)
                 Text(r.ping.ms(),fontFamily=Display,fontSize=23.sp)
-                Graph(r.idle,"Latency in ms",violet,height=62)
+                VelocityInteractiveChart(r.idle,"Latency in ms",violet,height=62)
                 Note("Jitter "+r.jitter.ms())
             }
         }

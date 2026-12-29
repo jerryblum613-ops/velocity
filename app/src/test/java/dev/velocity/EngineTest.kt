@@ -7,6 +7,14 @@ import okhttp3.mockwebserver.*
 import java.io.IOException
 
 class EngineTest {
+    @Test fun measurementStates(){
+        assertEquals(-1,Live("Downloading",trace=listOf(0.0)).flowDirection())
+        assertEquals(0,Live("Downloading",trace=listOf(3.5)).flowDirection())
+        assertEquals(1,Live("Uploading",trace=listOf(3.5)).flowDirection())
+        assertEquals(2,probeGrade(null))
+        assertEquals(1,probeGrade(150.0))
+        assertEquals(0,probeGrade(149.99))
+    }
     @Test fun ratesAndTiming() {
         assertEquals(8.0,mbps(1000000,1000000000),0.0)
         assertEquals(4.0,median(listOf(8.0,1.0,3.0,5.0))!!,0.0)
@@ -60,6 +68,7 @@ class EngineTest {
     @Test fun gamingProfile()=fixture { url ->
         val r=runBlocking {Engine(url,true,{true},true){}.run("local",false)}
         assertEquals(24,r.idle.size)
+        assertEquals(r.idle,r.probeLog!!.take(24))
         assertTrue(r.jitter.isFinite())
         assertEquals(12000000L,r.bytes)
     }

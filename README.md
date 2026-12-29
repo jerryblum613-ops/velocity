@@ -1,10 +1,10 @@
-# Velocity 4.0
+# Velocity 4.1
 
 Native Kotlin and Jetpack Compose network diagnostics for Android 12+.
 
 Velocity has four tests. **Speed** measures sustained transfer rates and responsiveness. **Gaming** samples idle timing 24 times and increases the probe frequency during transfers. **Stability** measures HTTP availability, median and 95th percentile response times across 60, 180 or 300 probes, with a separate DNS resolution check. **Wi-Fi** plots the signal Android reports and records user-positioned readings on a four-by-six grid. Unmeasured cells stay empty.
 
-History saves Speed and Gaming runs. Stability and the Wi-Fi grid are temporary sessions and end when you leave those views. No indoor position is inferred. The grid is a schematic, not a geographically calibrated map.
+History saves Speed and Gaming runs. The Wi-Fi grid is temporary. With saving enabled, the most recent completed Stability probe list and a timestamped Wi-Fi reading for installed widgets stay on device until replaced or cleared. No indoor position is inferred. The grid is a schematic, not a geographically calibrated map.
 
 [Download website](https://velocity-android-speed-test.extraordinarylotus3.chatgpt.site) · [Latest debug APK](https://github.com/jerryblum613-ops/velocity/releases/latest/download/Velocity-debug.apk) · [Release notes and checksums](https://github.com/jerryblum613-ops/velocity/releases) · [Build status](https://github.com/jerryblum613-ops/velocity/actions/workflows/android.yml)
 
@@ -64,3 +64,10 @@ On a disposable Android 14 emulator, run `./gradlew assembleDebug` and `python3 
 For a manual pass, start Speed and immediately stop. Check that no record appears, then repeat while changing networks. Scrub a completed chart horizontally, pinch to zoom, reset the range, then scroll vertically from inside the graph. In History select two rows and open and dismiss a detail sheet. Check TalkBack progress actions. Toggle Reduce motion, switch themes and repeat with Android animator scale disabled. Deny optional permissions and confirm the rest of Network works. Validate physical haptics, Wi-Fi roaming and radio permissions on hardware.
 
 Local insight comparisons use previous Speed results with the same visible network name, transport and server. A record requires three earlier results within seven days. The monthly baseline needs at least three earlier runs. Different access points can share a name. Estimates describe only the tested route.
+
+
+## Interactive measurements and launcher widgets
+
+Tap or drag across a trace to inspect a reading. In History, Show average restores the summary. Response history covers completed tests only. Stability marks HTTP delays of 150 ms and up with dots and missed replies with dashes. These are endpoint observations, not a packet loss estimate. The route diagram shows directional activity from Velocity transfers only, with no per-hop timing inference.
+
+Add Speed, Downloads, Wi-Fi signal, Quick test or Reliability from the Android widget picker. Quick test opens Speed and waits for confirmation before consuming data. Speed and Downloads reflect saved runs, with up to 24 in the trend. Wi-Fi refreshes from foreground observations up to once per 30 seconds. Reliability reports the entire last completed session and shows its final 60 checks. Snapshots use local dates and times, require no background tests and are removed with Clear saved results.

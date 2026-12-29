@@ -39,10 +39,10 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.*
 
-object Motion {
+object VelocityMotion {
     const val touch=125
-    const val change=205
-    const val finish=345
+    const val change=240
+    const val finish=400
 }
 
 @Composable fun systemReduced():Boolean {
@@ -102,7 +102,9 @@ object Motion {
                 awaitClose {ticker.cancel();if(registered)cm.unregisterNetworkCallback(callback)}
             }.conflate().collect {
                 val (net,fresh)=withContext(Dispatchers.IO){
-                    cm.activeNetwork to runCatching{context.link()}.getOrDefault(Link())
+                    val snapshot=runCatching{context.link()}.getOrDefault(Link())
+                    if(snapshot.kind=="Wi-Fi" && snapshot.dbm!=null) cacheSignal(context,snapshot.dbm)
+                    cm.activeNetwork to snapshot
                 }
                 model.networkChanged(net)
                 listener(fresh)
@@ -115,7 +117,7 @@ object Motion {
     val finding=remember(r,history){r.insight(history)}
     val off=LocalMotionOff.current
     val entry=remember(r.time){Animatable(if(off)1f else 0f)}
-    LaunchedEffect(entry){entry.animateTo(1f,tween(Motion.finish))}
+    LaunchedEffect(entry){entry.animateTo(1f,tween(VelocityMotion.finish))}
     val hue=when {
         (r.penalty()?:0.0)>=50 || r.jitter>25 || r.ping>100 || r.up.rate<5 || r.down.rate<5 -> amber
         r.gaming -> violet
@@ -123,7 +125,7 @@ object Motion {
     }
     Row(Modifier.fillMaxWidth().graphicsLayer{alpha=entry.value;translationY=(1-entry.value)*12.dp.toPx()}
         .layer(hue,20).padding(15.dp)) {
-        Mark(5,hue,23)
+        VelocityIcon(5,hue,23)
         Spacer(Modifier.width(12.dp))
         Column {
             Text(finding.title,fontFamily=Display,fontSize=19.sp,lineHeight=23.sp,letterSpacing=(-.5).sp)
@@ -142,13 +144,13 @@ object Motion {
     }
 }
 
-@Composable fun AnimatedMetric(value:Double?,unit:String,digits:(Double)->String,large:Int=75) {
+@Composable fun VelocityAnimatedNumber(value:Double?,unit:String,digits:(Double)->String,large:Int=75) {
     val number=remember(unit){Animatable((value?:0.0).toFloat())}
     val off=LocalMotionOff.current
     LaunchedEffect(value,off) {
         if(value!=null) {
             if(off || number.value==0f)number.snapTo(value.toFloat())
-            else number.animateTo(value.toFloat(),tween(170))
+            else number.animateTo(value.toFloat(),tween(VelocityMotion.touch))
         }
     }
     BigValue(when {value==null->"—";number.isRunning->digits(number.value.toDouble());else->digits(value)},unit,large)

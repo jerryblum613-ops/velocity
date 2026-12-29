@@ -51,12 +51,12 @@ suspend fun lookup():Double?=withTimeoutOrNull(5000L) {
         else PairStats("Operator",link.info["Operator"]?:"—","Radio",link.info["Radio"]?:"—")
         if(link.dbm==null)Note("Signal unavailable")
         if(signals.isNotEmpty()) {
-            Graph(signals,"Signal in dBm",blue)
+            VelocityInteractiveChart(signals,"Signal in dBm",blue)
             Note("Range ${signals.min().toInt()} to ${signals.max().toInt()} dBm • closer to zero is stronger")
         }
         if(link.quality()=="Weak") Note(if(wifi)"Move closer to your access point and compare rooms." else "Compare reception near a window or outside.")
 
-        Fold("Permission access") {
+        VelocityWidget("Permission access") {
         Note(if(wifi)"Android may require precise location and Location services for the Wi-Fi name and cached channel width."
             else "Optional phone access can reveal radio type. Dual SIM and 5G non-standalone displays can differ.")
         TextButton({ request.launch(if(wifi) arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION)
@@ -70,7 +70,7 @@ suspend fun lookup():Double?=withTimeoutOrNull(5000L) {
     }
     if(changes.size>1) Line("Recent paths",changes.joinToString(" → "))
     if(link.kind!="Offline") PairStats("VPN",link.info["VPN"]?:"—","Path",link.kind)
-    Fold("Connection details") {
+    VelocityWidget("Connection details") {
         link.info.forEach { (k,v)->Line(k,v) }
         if(wifi) Note("Link rates describe the local radio. ISP identity is unavailable without an external lookup.")
     }

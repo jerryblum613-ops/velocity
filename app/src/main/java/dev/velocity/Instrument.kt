@@ -31,7 +31,7 @@ import androidx.compose.foundation.gestures.*
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.window.Popup
 
-@Composable fun Graph(data:List<Double>,label:String,color:Color=tint,selected:Int=-1,
+@Composable fun VelocityInteractiveChart(data:List<Double>,label:String,color:Color=tint,selected:Int=-1,
                       height:Int=126,second:List<Double> = emptyList(),gaps:Set<Int> = emptySet(),
                       onPick:(Int)->Unit={}) {
     var cursor by remember(label){mutableIntStateOf(-1)}
@@ -81,7 +81,7 @@ import androidx.compose.ui.window.Popup
                     if(dragging || !finger.pressed){
                         val next=first+((count-1)*(finger.position.x/size.width).coerceIn(0f,1f)).roundToInt()
                         if(next!=cursor){
-                            if(!dragging || cursor<0)tap()
+                            tap()
                             cursor=next
                             callback(next)
                         }
@@ -94,7 +94,7 @@ import androidx.compose.ui.window.Popup
     }
     Box(Modifier.fillMaxWidth()) {
         val visible=start until start+span
-        Plot(data.subList(start,start+span),label,color,if(active in visible)active-start else -1,
+        VelocityWaveform(data.subList(start,start+span),label,color,if(active in visible)active-start else -1,
             height,if(second.size==n)second.subList(start,start+span) else emptyList(),
             gaps.filter { it in visible }.map {it-start}.toSet(),gestures.semantics {
                 if(n>0){
@@ -117,13 +117,29 @@ import androidx.compose.ui.window.Popup
     }
 }
 
-@Composable private fun Plot(data:List<Double>,label:String,color:Color,selected:Int,
+@Composable private fun VelocityWaveform(data:List<Double>,label:String,color:Color,selected:Int,
                       height:Int,second:List<Double>,gaps:Set<Int>,input:Modifier) {
     val guide=muted
     val other=if(label=="Upload")tint else blue
     val off=LocalMotionOff.current
     val reveal=remember { Animatable(if(off)1f else 0f) }
-    val marker=easing(max(0,selected).toFloat(),"sample")
+    val expanded=remember {Animatable(1f)}
+    val failed=errorInk
+    LaunchedEffect(selected,off){
+        if(selected>=0 && !off){
+            expanded.snapTo(1.55f)
+            expanded.animateTo(1f,tween(VelocityMotion.touch))
+        }
+    }
+    val beat=remember {Animatable(1f)}
+    var old by remember {mutableStateOf(data)}
+    LaunchedEffect(data,off){
+        if(old!=data && !off && selected<0){
+            old=data
+            beat.snapTo(0f)
+            beat.animateTo(1f,tween(VelocityMotion.finish))
+        } else old=data
+    }
     LaunchedEffect(off,data.isEmpty()) { if(off)reveal.snapTo(1f) else if(data.isNotEmpty())reveal.animateTo(1f,tween(420)) }
     val dots=remember {List(205){Offset((it%41)/40f,(it/41)/4f)}}
     Canvas(input.fillMaxWidth().height(height.dp).padding(vertical=9.dp,horizontal=5.dp).semantics {
@@ -153,16 +169,17 @@ import androidx.compose.ui.window.Popup
             val idx=if(selected in list.indices)selected else list.lastIndex
             if(idx !in gaps){
                 val p=point(list,idx)
-                val x=w*marker.value/max(1,list.lastIndex)
+                val x=p.x
                 if(primary && selected>=0)drawLine(guide,Offset(x,0f),Offset(x,h))
                 drawCircle(stroke.copy(.19f),9.dp.toPx(),p)
-                drawCircle(stroke,4.dp.toPx(),p)
+                drawCircle(stroke,4.dp.toPx()*expanded.value,p)
+                if(primary && selected<0 && beat.value<1f) pulseRing(stroke,beat.value,p,26.dp.toPx())
             }
         }
         clipRect(right=(w+10.dp.toPx())*reveal.value,left=-10.dp.toPx()) {
             if(second.isNotEmpty()) series(second,other.copy(.86f),false)
             series(data,color,true)
-            gaps.forEach { if(it in data.indices)drawCircle(guide,3.dp.toPx(),Offset(point(data,it).x,h)) }
+            gaps.forEach { if(it in data.indices)drawCircle(failed,4.dp.toPx(),Offset(point(data,it).x,h)) }
         }
     }
 }
@@ -184,7 +201,7 @@ import androidx.compose.ui.window.Popup
         }
     }
 }
-@Composable fun Gauge(live:Live,reduced:Boolean) {
+@Composable fun VelocityInstrument(live:Live,reduced:Boolean) {
     val unit=LocalUnits.current
     val ready=live.phase=="Ready" || live.problem!=null
     val up=live.phase=="Uploading"
@@ -203,6 +220,10 @@ import androidx.compose.ui.window.Popup
         main==violet -> Color(0xffee91ee)
         else -> Color(0xffffb366)
     }
+    val preparing=live.phase=="Connecting"
+    val lit=animateFloatAsState(if(ready)0f else 1f,if(reduced)snap() else tween(VelocityMotion.change),label="activate")
+    val seek=if(preparing && !reduced) rememberInfiniteTransition(label="prepare").animateFloat(0f,1f,
+        infiniteRepeatable(tween(930),RepeatMode.Reverse),label="contact") else null
     val fraction=(ln(1+(rate?:0.0))/ln(2501.0)).toFloat().coerceIn(0f,1f)
     val sweep=easing(fraction,"throughput")
     val animated=animateFloatAsState((rate?:0.0).toFloat(),if(reduced)snap() else tween(160,easing=LinearEasing),label="rate")
@@ -229,10 +250,15 @@ import androidx.compose.ui.window.Popup
                 val a=(start+i*4)*PI/180.0
                 val v=Offset(cos(a).toFloat(),sin(a).toFloat())
                 val major=i%8==0
-                drawLine(base.copy(if(major).68f else .32f),c+v*(w*.336f),c+v*(w*if(major).305f else .323f),
+                drawLine(if(!ready && i/65f<lit.value)main.copy(if(major).94f else .55f) else base.copy(if(major).68f else .32f),c+v*(w*.336f),c+v*(w*if(major).305f else .323f),
                     if(major)w*.005f else w*.003f,StrokeCap.Round)
                 if(major)drawCircle(main.copy(.8f),w*.004f,c+v*(w*.469f))
             }
+        }
+        if(seek!=null) Canvas(Modifier.fillMaxSize()){
+            val a=(142+256*seek.value)*PI/180
+            val w=size.width
+            drawCircle(main,w*.021f,Offset(.5f,.46f)*w+Offset(cos(a).toFloat(),sin(a).toFloat())*(w*.397f))
         }
         if(!ready && (rate!=null || live.phase=="Downloading" || up)){
             Canvas(Modifier.fillMaxSize()) {
@@ -250,21 +276,21 @@ import androidx.compose.ui.window.Popup
         }
         Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.padding(top=(width*.062f).dp)){
             if(ready){
-                Mark(if(live.problem==null)4 else 12,main,34)
+                VelocityIcon(if(live.problem==null)4 else 12,main,34)
                 val font=width*if(live.problem!=null).096f else .169f
                 Text(live.problem?.title?:"Ready",fontFamily=Display,fontSize=font.sp,
                     letterSpacing=(-font*.055f).sp,lineHeight=(font*1.18f).sp)
                 Text(if(live.problem==null)"Internet speed" else "Speed test",color=muted,fontSize=16.sp)
             } else {
-                MeasureTitle(if(rate==null && !up)5 else if(up)9 else 8,live.phase,main)
+                MeasureTitle(if(rate==null && !up)5 else if(up)9 else 8,live.phase,main,live.flowDirection()>=0)
                 DialDigits(rate,animated,unit,up,live,width)
                 Text(if(rate!=null || up || live.phase=="Downloading")unit else if(live.phase=="Connecting")"Finding a server" else "ms",fontSize=16.sp,color=muted)
             }
         }
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth(if(ready).56f else .49f)) {
             if(ready)Silk(main,if(live.problem!=null)main else violet,(width*.176f).toInt())
-            else if(live.trace.isNotEmpty())Graph(live.trace,"Live goodput in Mbps",main,height=(width*.18f).toInt())
-            else if(live.timing.isNotEmpty() && live.phase=="Idle latency")Graph(live.timing,"Idle latency in ms",violet,height=(width*.18f).toInt())
+            else if(live.trace.isNotEmpty())VelocityInteractiveChart(live.trace,"Live goodput in Mbps",main,height=(width*.18f).toInt())
+            else if(live.timing.isNotEmpty() && live.phase=="Idle latency")VelocityInteractiveChart(live.timing,"Idle latency in ms",violet,height=(width*.18f).toInt())
         }
     }
 }

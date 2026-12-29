@@ -34,13 +34,13 @@ val tabs=listOf("Test","Network","History","Settings")
 
 @Composable fun Masthead(tab:Int,link:Link) {
     Row(Modifier.fillMaxWidth().padding(top=17.dp,bottom=18.dp),verticalAlignment=Alignment.CenterVertically) {
-        if(tab==0){Mark(4,tint,36);Spacer(Modifier.width(8.dp))}
+        if(tab==0){VelocityIcon(4,tint,36);Spacer(Modifier.width(8.dp))}
         Text(if(tab==0)"Velocity" else tabs[tab],fontFamily=Display,fontSize=if(tab==0)32.sp else 37.sp,letterSpacing=(-1.9).sp)
         Spacer(Modifier.weight(1f))
         val off=LocalMotionOff.current
         Crossfade(link.kind,animationSpec=if(off)snap() else tween(200),label="connection"){kind->
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                Mark(when(kind){"Wi-Fi"->7;"Cellular"->18;else->12},if(link.validated)mint else muted,19)
+                VelocityIcon(when(kind){"Wi-Fi"->7;"Cellular"->18;else->12},if(link.validated)mint else muted,19)
                 Text(kind,color=ink,fontSize=14.sp,fontFamily=Display)
             }
         }
@@ -54,13 +54,13 @@ val tabs=listOf("Test","Network","History","Settings")
         Row(Modifier.fillMaxWidth().heightIn(min=75.dp),verticalAlignment=Alignment.CenterVertically) {
             tabs.forEachIndexed {i,title->
                 val active=tab==i
-                val color by animateColorAsState(if(active)tint else muted,if(off)snap() else tween(170),label="navigation")
+                val color by animateColorAsState(if(active)tint else muted,if(off)snap() else tween(VelocityMotion.touch),label="navigation")
                 val selected=easing(if(active)1f else 0f,"indicator")
                 Column(Modifier.weight(1f).selectable(active,role=Role.Tab) {if(!active)tap();select(i)}.padding(bottom=10.dp),
                     horizontalAlignment=Alignment.CenterHorizontally) {
                     Box(Modifier.width(34.dp).height(3.dp).graphicsLayer{scaleX=selected.value}.background(color))
                     Space(9)
-                    Mark(i,color,25)
+                    VelocityIcon(i,color,25,active)
                     Space(3)
                     Text(title,fontSize=13.sp,fontFamily=Display,color=if(active)ink else muted)
                 }
@@ -82,7 +82,7 @@ val tabs=listOf("Test","Network","History","Settings")
             Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
                 .selectable(current,enabled=!locked,role=Role.Tab,onClick={if(!current)select(name)}).padding(vertical=9.dp),
                 horizontalAlignment=Alignment.CenterHorizontally) {
-                Mark(icons[i],if(current)listOf(tint,violet,mint,blue)[i] else color,22)
+                VelocityIcon(icons[i],if(current)listOf(tint,violet,mint,blue)[i] else color,22,current)
                 Space(3)
                 Text(name,fontFamily=Display,fontSize=14.sp,color=color,letterSpacing=(-.25).sp)
             }
@@ -91,20 +91,21 @@ val tabs=listOf("Test","Network","History","Settings")
     }
     Space(14)
 }
-@Composable fun Fold(title:String,content:@Composable ColumnScope.()->Unit) {
+@Composable fun VelocityWidget(title:String,content:@Composable ColumnScope.()->Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val turn=easing(if(open)180f else 0f,"detail")
     val off=LocalMotionOff.current
+    val tick=pulse()
     Rule()
     Column {
-        Row(Modifier.fillMaxWidth().clickable(role=Role.Button) {open=!open}
+        Row(Modifier.fillMaxWidth().clickable(role=Role.Button) {tick();open=!open}
             .semantics {stateDescription=if(open)"Expanded" else "Collapsed"}.padding(vertical=17.dp),
             verticalAlignment=Alignment.CenterVertically) {
             Text(title,Modifier.weight(1f),fontFamily=Display,fontSize=17.sp)
-            Box(Modifier.graphicsLayer {rotationZ=turn.value}){Mark(17,muted,20)}
+            Box(Modifier.graphicsLayer {rotationZ=turn.value}){VelocityIcon(17,muted,20)}
         }
-        AnimatedVisibility(open,enter=if(off) EnterTransition.None else expandVertically(tween(210))+fadeIn(),
-            exit=if(off)ExitTransition.None else shrinkVertically(tween(170))+fadeOut()) {
+        AnimatedVisibility(open,enter=if(off) EnterTransition.None else expandVertically(tween(VelocityMotion.change))+fadeIn(),
+            exit=if(off)ExitTransition.None else shrinkVertically(tween(VelocityMotion.touch))+fadeOut()) {
             Column(Modifier.padding(bottom=14.dp),content=content)
         }
     }
@@ -112,19 +113,19 @@ val tabs=listOf("Test","Network","History","Settings")
 @Composable fun Action(text:String,active:Boolean=false,enabled:Boolean=true,action:()->Unit) {
     val source=remember { MutableInteractionSource() }
     val off=LocalMotionOff.current
-    val fill by animateColorAsState(if(active || !enabled)panel else tint,if(off)snap() else tween(Motion.touch),label="action")
-    val tap=pulse()
+    val fill by animateColorAsState(if(active || !enabled)panel else tint,if(off)snap() else tween(VelocityMotion.touch),label="action")
+    val tap=if(!active && (text.startsWith("Test") || text.startsWith("Start") || text=="Try again")) VelocityHaptics.start() else pulse()
     val color=if(active || !enabled)ink else Color.Black
     Row(Modifier.press(source).fillMaxWidth().heightIn(min=68.dp)
         .clip(RoundedCornerShape(23.dp))
         .background(Brush.horizontalGradient(listOf(fill,if(active || !enabled)panel else Color(0xffff9560))))
         .clickable(source,null,enabled=enabled,role=Role.Button) {tap();action()}
         .padding(start=24.dp,end=12.dp,top=10.dp,bottom=10.dp),verticalAlignment=Alignment.CenterVertically) {
-        Crossfade(text,Modifier.weight(1f),animationSpec=if(off)snap() else tween(Motion.touch),label="action label"){
+        Crossfade(text,Modifier.weight(1f),animationSpec=if(off)snap() else tween(VelocityMotion.touch),label="action label"){
             Text(it,fontFamily=Display,fontSize=22.sp,letterSpacing=(-.7).sp,color=color)
         }
         Box(Modifier.size(46.dp).background(if(active)surface else Carbon,CircleShape),contentAlignment=Alignment.Center) {
-            Mark(if(active)11 else 10,if(active)tint else Color.White,25)
+            VelocityIcon(if(active)11 else 10,if(active)tint else Color.White,25)
         }
     }
 }
@@ -148,13 +149,16 @@ val tabs=listOf("Test","Network","History","Settings")
 }
 @Composable fun GamingPanel(state:Live,r:Result?,running:Boolean) {
     val idle=r?.idle ?: state.idleTiming
-    val trace=r?.idle ?: state.timing
+    val log=r?.probeLog
+    val trace=log?.map{it?:0.0} ?: r?.idle ?: state.timing
+    val missing=if(log!=null)log.indices.filter{log[it]==null}.toSet() else if(r==null)state.gaps else emptySet()
     val ping=r?.ping ?: state.ping
     val jitter=idle.zipWithNext {a,b->abs(b-a)}.takeIf {it.isNotEmpty()}?.average()
     val rating=when {
         running -> state.phase
         state.problem!=null -> state.phase
         r==null -> "Checking your connection"
+        missing.isNotEmpty() -> "Missed responses"
         r.jitter>15 -> "Uneven response"
         r.ping>60 -> "Delay likely"
         (r.penalty()?:0.0)>50 -> "Delay under load"
@@ -168,15 +172,16 @@ val tabs=listOf("Test","Network","History","Settings")
         Text("Ready to play?",fontFamily=Display,fontSize=40.sp,letterSpacing=(-1.8).sp)
         Note("Check for lag while others stream or share files.")
     } else {
-    AnimatedMetric(ping,"ms",{it.f()},82)
+    VelocityAnimatedNumber(ping,"ms",{it.f()},82)
     Row(verticalAlignment=Alignment.CenterVertically) {Text(rating,fontFamily=Display,fontSize=18.sp)}
     }
     Space(14)
     Column(Modifier.layer(violet).padding(horizontal=17.dp,vertical=15.dp)) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-            Text(if(running && state.rate!=null)"Under load" else "Latency",fontFamily=Display,fontSize=18.sp);Tech(if(trace.isEmpty())"ms" else trace.last().ms(),violet)
+            Text(if(log!=null || running && state.rate!=null)"Round trips" else "Latency",fontFamily=Display,fontSize=18.sp);Tech(if(trace.isEmpty())"ms" else if(trace.lastIndex in missing)"Missed" else trace.last().ms(),violet)
         }
-        if(trace.isEmpty()) Silk(violet,blue,130) else Graph(trace,"Round trips in ms",violet,height=if(r==null)135 else 90)
+        if(trace.isEmpty()) Silk(violet,blue,130) else VelocityInteractiveChart(trace,"Round trips in ms",violet,height=if(r==null)135 else 90,gaps=missing)
+        if(missing.isNotEmpty())Note("Missed HTTP replies · "+missing.size)
         Rule()
         if(ready) {
             Space(10)
@@ -216,14 +221,17 @@ val tabs=listOf("Test","Network","History","Settings")
 
 @Composable fun SpeedPanel(state:Live,r:Result?,reduced:Boolean) {
     val unit=LocalUnits.current
-    // The live instrument owns one composition per phase. Only the result changes layout.
-    val sizeMotion=if(reduced)Modifier else Modifier.animateContentSize(tween(Motion.change))
-    Column(sizeMotion) {
-        if(r==null) key(state.phase) { Gauge(state,reduced) }
+
+    val sizeMotion=if(reduced)Modifier else Modifier.animateContentSize(tween(VelocityMotion.change))
+    AnimatedContent(r,modifier=sizeMotion,transitionSpec={
+        if(reduced) EnterTransition.None togetherWith ExitTransition.None
+        else (fadeIn(tween(VelocityMotion.finish))+slideInVertically {it/14}) togetherWith
+            (fadeOut(tween(VelocityMotion.change))+scaleOut(targetScale=.93f))
+    },label="instrument resolution") { done->
+        if(done==null) VelocityInstrument(state,reduced)
         else Column {
-            val done=r
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                Box(Modifier.size(27.dp).background(mint.copy(.16f),CircleShape),contentAlignment=Alignment.Center){Mark(14,mint,19)}
+                Box(Modifier.size(27.dp).background(mint.copy(.16f),CircleShape),contentAlignment=Alignment.Center){VelocityIcon(14,mint,19)}
                 Text("Test complete",fontFamily=Display,fontSize=20.sp,letterSpacing=(-.6).sp)
                 Spacer(Modifier.weight(1f))
                 Text(done.transport,color=muted,fontSize=15.sp)
@@ -236,7 +244,7 @@ val tabs=listOf("Test","Network","History","Settings")
                 Box(Modifier.graphicsLayer{alpha=settle.value;translationY=(1-settle.value)*40.dp.toPx()}) {
                     BigValue(done.down.rate.speed(unit),unit,74)
                 }
-                Graph(done.down.samples,"Download Mbps",height=100)
+                VelocityInteractiveChart(done.down.samples,"Download Mbps",height=100)
             }
             Space(10)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
@@ -246,8 +254,8 @@ val tabs=listOf("Test","Network","History","Settings")
                         Space(4)
                         val n=if(i==0)done.up.rate.speed(unit) else done.ping.f()
                         Text(n+" "+if(i==0)unit else "ms",fontFamily=Display,fontSize=if(n.length>5)20.sp else 24.sp,letterSpacing=(-.8).sp)
-                        if(i==0) Graph(done.up.samples,"Upload Mbps",blue,height=56)
-                        else Graph(done.idle,"Idle latency in ms",violet,height=56)
+                        if(i==0) VelocityInteractiveChart(done.up.samples,"Upload Mbps",blue,height=56)
+                        else VelocityInteractiveChart(done.idle,"Idle latency in ms",violet,height=56)
                     }
                 }
             }
@@ -277,7 +285,7 @@ val tabs=listOf("Test","Network","History","Settings")
     }
     val controls:@Composable ()->Unit={
         Column {
-            if(!gaming && r==null) Readings(state.down?:state.rate,state.rate.takeIf {state.phase=="Uploading"})
+            if(!gaming && r==null) Readings(state.down?:state.rate,state.rate.takeIf {state.phase=="Uploading"},flow=state.flowDirection())
             if(running) {
                 LinearProgressIndicator({state.progress},Modifier.fillMaxWidth().padding(vertical=8.dp),trackColor=panel)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
@@ -294,7 +302,7 @@ val tabs=listOf("Test","Network","History","Settings")
                 Space(17)
                 Rule()
                 Row(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Mark(12,muted,23);Spacer(Modifier.width(10.dp))
+                    VelocityIcon(12,muted,23);Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)){
                         Text("Server",color=muted,fontSize=13.sp)
                         Text(selected,fontFamily=Display,fontSize=16.sp,maxLines=1,overflow=TextOverflow.Ellipsis)

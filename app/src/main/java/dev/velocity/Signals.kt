@@ -90,6 +90,7 @@ import kotlin.math.*
                     val left=step*(.5f+i)+29.dp.toPx()
                     val right=step*(1.5f+i)-29.dp.toPx()
                     val y=35.dp.toPx()
+                    drawLine(line,Offset(left,y),Offset(right,y),1.dp.toPx())
                     repeat(7){j->
                         val t=(j+1)/8f
                         val a=Offset(left+(right-left)*t,y)
@@ -97,6 +98,8 @@ import kotlin.math.*
                     }
                 }
             }
+            val flow=LocalFlow.current
+            if(connected && flow>=0)VelocityFlow(flow==1,if(flow==1)blue else tint,true)
             Row(Modifier.fillMaxWidth()){
                 listOf("Device",when {wifi->"Router";!connected->"No link";else->link.kind},"Internet").forEachIndexed {i,title->
                     val hue=when(i){0->blue;1->if(connected)violet else muted;else->good}
@@ -108,7 +111,8 @@ import kotlin.math.*
                             .background(hue.copy(.13f),CircleShape)
                             .border(if(selected)2.dp else 1.dp,hue.copy(if(selected).9f else .3f),CircleShape),
                             contentAlignment=Alignment.Center){
-                            Mark(when(i){0->13;1->if(wifi)7 else if(link.kind=="Cellular")18 else 1;else->12},hue,32)
+                            VelocityPulse(Triple(link.name,link.kind,online),hue,Modifier.fillMaxSize())
+                            VelocityIcon(when(i){0->13;1->if(wifi)20 else if(link.kind=="Cellular")18 else 1;else->12},hue,32,selected)
                         }
                         Space(8)
                         Text(title,fontFamily=Display,fontSize=15.sp,color=if(selected)ink else muted)
@@ -117,13 +121,13 @@ import kotlin.math.*
             }
         }
         Space(14)
-        Column(Modifier.padding(horizontal=18.dp)){
+        Column(Modifier.padding(horizontal=18.dp).then(if(LocalMotionOff.current)Modifier else Modifier.animateContentSize(tween(VelocityMotion.change)))){
             Rule();Space(12)
-            Crossfade(focus,animationSpec=if(LocalMotionOff.current)snap() else tween(165),label="path details"){node->
+            Crossfade(focus,animationSpec=if(LocalMotionOff.current)snap() else tween(VelocityMotion.change),label="path details"){node->
                 Text(when(node){
-                    0 -> "This device  ·  "+(if(connected)link.kind else "Offline")
+                    0 -> listOfNotNull("This device",link.kind,link.info["Local IPv4"]).joinToString("  ·  ")
                     1 -> when { !connected->"Connect to Wi-Fi or mobile data to get started."
-                        wifi->listOfNotNull(link.name,link.info["Band"],link.info["Link"]).joinToString("  ·  ")
+                        wifi->listOfNotNull(link.name,link.info["Band"],link.info["Link"],link.info["Gateway"]).joinToString("  ·  ")
                         else->listOfNotNull(link.kind,link.info["Operator"],link.info["Radio"]).joinToString("  ·  ") }
                     else->if(online)"Android confirmed internet access." else "Internet access hasn’t been confirmed."
                 },fontSize=15.sp,color=ink,lineHeight=20.sp)
@@ -141,19 +145,13 @@ import kotlin.math.*
             MeasureTitle(7,link.quality(),hue)
             Text(link.name,Modifier.weight(1f),textAlign=TextAlign.End,color=muted,maxLines=1,overflow=TextOverflow.Ellipsis)
         }
-        Canvas(Modifier.fillMaxWidth().height(152.dp)){
-            val c=Offset(center.x,size.height*.92f)
-            val step=min(size.height*.78f,size.width*.42f)/7
-            for(i in 1..7) {
-                val r=step*i
-                val amount=(level.value*7-i+1).coerceIn(0f,1f)
-                drawArc(androidx.compose.ui.graphics.lerp(base,hue.copy(1f-.047f*i),amount),
-                    212f,116f,false,c-Offset(r,r),Size(2*r,2*r),style=Stroke(step*.68f,cap=StrokeCap.Round))
-            }
-            drawCircle(hue,step*.43f,c)
+        Box(Modifier.fillMaxWidth().height(172.dp),contentAlignment=Alignment.Center){
+            VelocityInstrument(level,hue,base)
+            VelocityPulse(signal,hue,Modifier.size(94.dp))
+            VelocityIcon(7,hue,46,signal!=null)
         }
         Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
-            AnimatedMetric(signal?.toDouble(),"dBm",{it.roundToInt().toString()},66)
+            VelocityAnimatedNumber(signal?.toDouble(),"dBm",{it.roundToInt().toString()},66)
         }
     }
 }
@@ -201,12 +199,8 @@ import kotlin.math.*
         return
     }
     val valid=readings.filterNotNull()
-    val peak=(valid.maxOrNull()?:1.0).coerceAtLeast(1.0)
     val failed=readings.size-valid.size
     val pct=if(readings.isNotEmpty())"%.1f".format(java.util.Locale.US,100.0*valid.size/readings.size) else "—"
-    val accent=mint
-    val empty=ink.copy(.14f)
-    val err=amber
     Column(Modifier.fillMaxWidth().layer(if(failed==0)mint else amber,28).padding(18.dp)){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
         Column(Modifier.weight(1f)){ MeasureTitle(6,"Reliability",if(failed==0)mint else amber);BigValue(pct,"%",if(pct.length>4)50 else 60) }
@@ -216,26 +210,18 @@ import kotlin.math.*
         }
     }
     Space(10)
-    Canvas(Modifier.fillMaxWidth().height(if(total>60)110.dp else 78.dp).semantics {
-        contentDescription="${valid.size} successful responses, $failed failed probes"
-    }){
-        val count=60
-        val step=size.width/count
-        val row=size.height/(total/count)
-        repeat(total) {i->
-            val color=when {i>=readings.size->empty;readings[i]==null->err;else->accent}
-            val h=if(total>60) row-5.dp.toPx() else when {
-                i>=readings.size->row*.29f
-                readings[i]==null->row*.96f
-                else->row*(.24f+.69f*(readings[i]!!/peak).toFloat())
-            }
-            drawRoundRect(color,Offset((i%count)*step,(i/count)*row+(row-h)*.5f),Size(step*.68f,h),CornerRadius(step*.34f))
+    VelocityMosaic(readings,total)
+    Row(verticalAlignment=Alignment.CenterVertically){
+        Box(contentAlignment=Alignment.Center){
+            VelocityPulse(readings.size,violet,Modifier.size(34.dp))
+            VelocityIcon(21,violet,20)
         }
+        Text(if(readings.isEmpty())"Checking…" else readings.last()?.ms()?:"No response",fontFamily=Display,fontSize=20.sp)
     }
     Space(8)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
         Tech("${readings.size} / $total PROBES")
-        Tech("$failed FAILED",if(failed>0)err else muted)
+        Tech("$failed FAILED",if(failed>0)errorInk else muted)
     }
     }
     Space(5)
@@ -243,7 +229,7 @@ import kotlin.math.*
         if(valid.isEmpty())"—" else valid.sorted()[ceil(valid.size*.95).toInt()-1].ms())
     if(readings.isEmpty())Silk(mint,blue,92) else {
         val recent=readings.takeLast(60)
-        Graph(recent.map {it?:median(valid)?:0.0},"Recent latency in ms",violet,height=116,
+        VelocityInteractiveChart(recent.map {it?:median(valid)?:0.0},"Recent latency in ms",violet,height=116,
             gaps=recent.indices.filter {recent[it]==null}.toSet())
     }
     Space(8)

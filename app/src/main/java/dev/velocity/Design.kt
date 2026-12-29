@@ -81,11 +81,7 @@ val errorInk @Composable get()=if(LocalNight.current)Color(0xffff8987) else Colo
         Text(value,Modifier.weight(1.4f),fontFamily=mono,fontSize=14.sp,lineHeight=20.sp,textAlign=TextAlign.End)
     }
 }
-@Composable fun pulse():()->Unit {
-    val h=LocalHapticFeedback.current
-    val off=LocalMotionOff.current
-    return { if(!off)h.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
-}
+@Composable fun pulse()=VelocityHaptics.tick()
 @Composable fun easing(target:Float,label:String):State<Float> =
     animateFloatAsState(target,if(LocalMotionOff.current)snap() else spring(.86f,390f),label=label)
 
@@ -104,8 +100,22 @@ val errorInk @Composable get()=if(LocalNight.current)Color(0xffff8987) else Colo
         }
     }
 }
-@Composable fun Mark(id:Int,color:Color=ink,side:Int=25) {
-    Canvas(Modifier.size(side.dp)) {
+@Composable fun VelocityIcon(id:Int,color:Color=ink,side:Int=25,selected:Boolean=false,flow:Boolean=false) {
+    val off=LocalMotionOff.current
+    val entrance=remember {Animatable(1f)}
+    LaunchedEffect(selected,off){
+        if(selected && !off){
+            entrance.snapTo(0f)
+            entrance.animateTo(1f,tween(VelocityMotion.change))
+        } else entrance.snapTo(1f)
+    }
+    Box(Modifier.size(side.dp)){
+        Canvas(Modifier.fillMaxSize()) { glyph(id,color,entrance.value) }
+        if(flow && (id==8 || id==9)) VelocityFlow(id==9,color,false)
+    }
+}
+fun DrawScope.glyph(id:Int,color:Color,progress:Float=1f) {
+        val t=progress
         val s=size.width/24
         fun p(x:Number,y:Number)=Offset(x.toFloat()*s,y.toFloat()*s)
         fun line(a:Number,b:Number,c:Number,d:Number,w:Float=1.85f)=
@@ -120,15 +130,15 @@ val errorInk @Composable get()=if(LocalNight.current)Color(0xffff8987) else Colo
             path.close();drawPath(path,color)
         }
         when(id) {
-            0->{arc(9.7f,145f,250f,14);line(12,14,17,9);drawCircle(color,s*2,p(12,14));line(8,20,16,20)}
-            1->{ring(12,5,2.8f);ring(5,18,2.8f);ring(19,18,2.8f);line(10,8,6,15);line(14,8,18,15);line(8,18,16,18)}
-            2->{arc(9.3f,199f,314f);line(2,4,3,10);line(3,10,8,8);line(12,7,12,12);line(12,12,16,14)}
-            3->{repeat(3){val y=5+it*7;val x=if(it==1)16 else 8
+            0->{arc(9.7f,145f,250f*(.12f+.88f*t),14);line(12,14,17,9);drawCircle(color,s*2,p(12,14));line(8,20,16,20)}
+            1->{ring(12,5,2.8f);ring(5,18,2.8f);ring(19,18,2.8f);if(t>.15f)line(10,8,6,15);if(t>.44f)line(14,8,18,15);if(t>.7f)line(8,18,16,18)}
+            2->{arc(9.3f,199f,314f);line(2,4,3,10);line(3,10,8,8);line(7,15,10,11);if(t>.36f)line(10,11,13,14);if(t>.62f)line(13,14,17,8)}
+            3->rotate(-22f*sin(t*PI).toFloat()){repeat(3){val y=5+it*7;val x=if(it==1)16 else 8
                 line(2,y,x-3,y);line(x+3,y,22,y);ring(x,y,2.4f)}}
             4->{poly(0,4,6,4,10,13,15,4,19,4,9,22);poly(21,4,24,4,14,22,11,22)}
             5->{line(1,12,6,12);line(6,12,9,4);line(9,4,14,20);line(14,20,17,12);line(17,12,23,12)}
-            6->{line(3,18,3,9);line(9,21,9,3);line(15,16,15,8);line(21,19,21,6)}
-            7->{arc(13f,222f,96f,19);arc(8f,222f,96f,19);drawCircle(color,2*s,p(12,19))}
+            6->{line(3,18,3,9);if(t>.2f)line(9,21,9,3);if(t>.45f)line(15,16,15,8);if(t>.68f)line(21,19,21,6)}
+            7->{if(t>.55f)arc(13f,222f,96f,19);if(t>.2f)arc(8f,222f,96f,19);drawCircle(color,2*s,p(12,19))}
             8,9->{val a=if(id==8)1 else -1;line(12,12-8*a,12,12+8*a)
                 line(5,12+a,12,12+8*a);line(19,12+a,12,12+8*a)}
             10->{line(3,12,21,12,2.2f);line(14,5,21,12,2.2f);line(14,19,21,12,2.2f)}
@@ -140,9 +150,11 @@ val errorInk @Composable get()=if(LocalNight.current)Color(0xffff8987) else Colo
             16->{drawRoundRect(color,p(5,10),Size(14*s,11*s),CornerRadius(2*s),Stroke(2*s));arc(5f,180f,180f,10);line(12,14,12,16)}
             17->{line(5,8,12,15);line(12,15,19,8)}
             18->{repeat(4){line(4+it*5,20,4+it*5,17-it*5,2.7f)}}
+            20->{drawRoundRect(color,p(2,12),Size(20*s,8*s),CornerRadius(3*s),Stroke(1.8f*s))
+                line(5,12,5,4);line(19,12,19,4);repeat(3){drawCircle(color,s,p(7+it*4,16))}}
+            21->{ring(12,12,9f);line(12,6,12,12);line(12,12,16,15)}
             19->{line(5,14,5,21);line(5,21,19,21);line(19,21,19,14);line(12,3,12,15);line(7,8,12,3);line(12,3,17,8)}
         }
-    }
 }
 
 
@@ -158,21 +170,21 @@ val amber @Composable get()=if(LocalNight.current)Color(0xffffbd62) else Color(0
         hue.copy(if(LocalNight.current).16f else .11f).compositeOver(base),base,base)))
         .border(1.dp,Brush.linearGradient(listOf(hue.copy(.22f),Color.Transparent,ink.copy(.06f))),shape)
 }
-@Composable fun MeasureTitle(icon:Int,name:String,color:Color) {
+@Composable fun MeasureTitle(icon:Int,name:String,color:Color,flow:Boolean=false) {
     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){
         Box(Modifier.size(27.dp).background(color.copy(.13f),CircleShape),contentAlignment=Alignment.Center){
-            Mark(icon,color,18)
+            VelocityIcon(icon,color,18,flow=flow)
         }
         Text(name,fontFamily=Display,fontSize=15.sp,letterSpacing=(-.32).sp)
     }
 }
-@Composable fun Readings(d:Double?,u:Double?,traces:Pair<List<Double>,List<Double>>?=null) {
+@Composable fun Readings(d:Double?,u:Double?,traces:Pair<List<Double>,List<Double>>?=null,flow:Int=-1) {
     val unit=LocalUnits.current
     Row(Modifier.fillMaxWidth().padding(vertical=12.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
         listOf(d,u).forEachIndexed { i,v->
             val hue=if(i==0)tint else blue
             Column(Modifier.weight(1f).layer(hue,21).padding(horizontal=14.dp,vertical=12.dp)) {
-                MeasureTitle(8+i,if(i==0)"Download" else "Upload",hue)
+                MeasureTitle(8+i,if(i==0)"Download" else "Upload",hue,i==flow)
                 Space(4)
                 if(v==null && d==null && u==null) {
                     Space(5)
@@ -185,7 +197,7 @@ val amber @Composable get()=if(LocalNight.current)Color(0xffffbd62) else Color(0
                     Text(" $unit",Modifier.padding(bottom=5.dp),fontSize=12.sp,color=muted)
                 }
                 }
-                if(traces!=null)Graph(if(i==0)traces.first else traces.second,"Speed in Mbps",hue,height=62)
+                if(traces!=null)VelocityInteractiveChart(if(i==0)traces.first else traces.second,"Speed in Mbps",hue,height=62)
             }
         }
     }

@@ -44,25 +44,25 @@ fun Result.advice()=buildList {
     if(showTiming) {
     PairStats("Idle latency",r.ping.ms(),"Jitter",r.jitter.ms())
     }
-    Fold("Latency under load") {
+    VelocityWidget("Latency under load") {
     Line("Stability estimate",when { r.jitter<10->"Steady idle timing";r.jitter<25->"Variable timing";else->"High variation" })
     Line("Loaded ↓",r.down.loaded.ms())
     Line("Loaded ↑",r.up.loaded.ms())
     Line("Bufferbloat",r.penalty()?.let { (if(it>50)"High" else if(it>20)"Moderate" else "Low")+" · +"+it.ms() } ?: "Unavailable")
     }
     r.advice().forEach { Note(it);Spacer(Modifier.height(8.dp)) }
-    Fold("Throughput graphs") {
+    VelocityWidget("Throughput graphs") {
     listOf(r.down,r.up).forEachIndexed { i,t->
         Line(if(i==0)"Download" else "Upload",t.rate.speed(unit)+" "+unit)
-        Graph(t.samples,"Speed in Mbps",if(i==0)tint else blue)
+        VelocityInteractiveChart(t.samples,"Speed in Mbps",if(i==0)tint else blue)
         Note("Peak sample  ${t.samples.maxOrNull().speed(unit)} $unit")
     }
     }
-    Fold("Activity estimates") {
+    VelocityWidget("Activity estimates") {
     Note("These estimates depend on the service and other devices sharing your connection.")
     uses.forEach { Line(it.title,r.reason(it)) }
     }
-    Fold("Technical details") {
+    VelocityWidget("Technical details") {
     Line("Test duration","${r.seconds.f()} seconds")
     Line("Payload","${(r.bytes/1e6).f()} MB")
     Line("Server",r.server.removePrefix("https://"))
@@ -80,7 +80,7 @@ fun Result.advice()=buildList {
             ensureActive()
             android.widget.Toast.makeText(c,"Couldn’t share this result. Try again.",android.widget.Toast.LENGTH_SHORT).show()
         } finally {preparing=false}
-    }},enabled=!preparing,modifier=Modifier.fillMaxWidth()) { Mark(19,tint,20);Text("  Share result card",fontFamily=Display,fontSize=17.sp) }
+    }},enabled=!preparing,modifier=Modifier.fillMaxWidth()) { VelocityIcon(19,tint,20);Text("  Share result card",fontFamily=Display,fontSize=17.sp) }
 }
 @Composable fun Calculator(measured:Double?) {
 
