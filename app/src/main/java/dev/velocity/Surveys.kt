@@ -62,6 +62,7 @@ import kotlin.math.ceil
         val probe=Engine(server,true,{c.manager().activeNetwork==net}){}
         client=probe
         try {
+        probe.selectRoute()
         repeat(total+1) { round->
             val t=System.nanoTime()
             if(c.manager().activeNetwork!=net)throw java.io.IOException()
@@ -71,7 +72,7 @@ import kotlin.math.ceil
             if(round<total) delay((1000-(System.nanoTime()-t)/1000000).coerceAtLeast(0))
         }
         }catch(e:java.io.IOException){
-            status=if(e is ServerBusy)Problem.BUSY.help else "Network changed. Run again for a consistent comparison."
+            status=if(e is ServerBusy)Problem.BUSY.help else if(c.manager().activeNetwork!=net)"Network changed. Run again for a consistent comparison." else "Couldn’t reach the test server. Check your internet connection or choose another server."
             active=false
             return@LaunchedEffect
         }finally{probe.stop()}

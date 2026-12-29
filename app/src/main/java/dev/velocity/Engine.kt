@@ -17,7 +17,8 @@ data class Transfer(val rate:Double, val samples:List<Double>, val loaded:Double
 data class Result(val down:Transfer, val up:Transfer, val idle:List<Double>, val bytes:Long,
                   val seconds:Double, val server:String, val network:String, val cell:Boolean,
                   val time:Long=System.currentTimeMillis(), val transport:String=if(cell) "Cellular" else "Wi-Fi",val gaming:Boolean=false,val probeLog:List<Double?>?=null,val signal:Int?=null,val lowData:Boolean=false,
-                  val idleLog:List<Double?>?=null, val idleEdge:String?=null) {
+                  val idleLog:List<Double?>?=null, val idleEdge:String?=null,
+                  val route:RouteChoice?=null,val router:RouterSample?=null) {
     val ping get() = median(idle)!!
     val jitter get() = median(changes(idleLog?:idle)) ?: error("Missing idle timing pairs")
 }
@@ -44,11 +45,19 @@ class Engine(private val server:String, private val low:Boolean, private val con
         var sent=0L
         var headers=0L
         var opened=false
+        var edge:String?=null
         override fun connectStart(call:Call, inetSocketAddress:java.net.InetSocketAddress, proxy:java.net.Proxy){opened=true}
         override fun requestHeadersStart(call:Call){sent=System.nanoTime()}
         override fun responseHeadersEnd(call:Call,response:Response){headers=System.nanoTime()}
     }
-    private val base=OkHttpClient.Builder().protocols(listOf(Protocol.HTTP_1_1))
+    @Volatile private var pinned:java.net.InetAddress?=null
+    private fun useAddress(address:()->java.net.InetAddress?)=object:Dns{
+        override fun lookup(hostname:String):List<java.net.InetAddress> {
+            if(hostname==server.toHttpUrl().host)address()?.let{return listOf(it)}
+            return Dns.SYSTEM.lookup(hostname)
+        }
+    }
+    private val base=OkHttpClient.Builder().dns(useAddress{pinned}).protocols(listOf(Protocol.HTTP_1_1))
         .followRedirects(false).retryOnConnectionFailure(false)
         .eventListenerFactory { it.request().tag(Timing::class.java)!! }
         .callTimeout(12,TimeUnit.SECONDS).connectTimeout(5,TimeUnit.SECONDS).build()
@@ -111,7 +120,7 @@ class Engine(private val server:String, private val low:Boolean, private val con
                 !(response.header("Content-Encoding")?:"identity").equals("identity",true))
                 throw IOException("Unexpected test response ${response.code}")
             if(response.header("RateLimit")!=null || response.header("X-RateLimit-Limit")!=null)limited=true
-            if(cloud)response.header("CF-Ray")?.substringAfterLast('-')?.takeIf{edgePattern.matches(it)}?.let(edges::add)
+            if(cloud)response.header("CF-Ray")?.substringAfterLast('-')?.takeIf{edgePattern.matches(it)}?.let{timing.edge=it;edges.add(it)}
             if(count!=null && timing.opened)reconnects.incrementAndGet()
             val source=response.body!!.source()
             if(block!=null){
@@ -137,6 +146,39 @@ class Engine(private val server:String, private val low:Boolean, private val con
         }
         return timing
     }
+    // Resolve normally through Android. TLS still uses the original host.
+    // A proxy controls its own route, so do not resolve its destination locally.
+    internal suspend fun selectRoute():RouteChoice?=withContext(Dispatchers.IO) {
+        checkLink()
+        if(!cloud || base.proxySelector.select(java.net.URI(server)).any{it.type()!=java.net.Proxy.Type.DIRECT})
+            return@withContext null
+        val addresses=candidates(Dns.SYSTEM.lookup(server.toHttpUrl().host))
+        val trials=addresses.mapIndexed { index,address->async {
+            val family=if(address is java.net.Inet6Address)"IPv6" else "IPv4"
+            val label=if(addresses.size>1 && addresses[0].javaClass==addresses[1].javaClass)
+                "$family ${index+1}" else family
+            if(addresses.size==1)return@async RouteTrial(label,null,null)
+            val test=lane().newBuilder().dns(useAddress{address})
+                .callTimeout(1600,TimeUnit.MILLISECONDS).build()
+            try {
+                exchange(test,0)
+                val samples=List(3){
+                    delay(60)
+                    checkLink()
+                    exchange(test,0)
+                }
+                RouteTrial(label,median(samples.map{(it.headers-it.sent)/1e6}),samples.last().edge)
+            }catch(e:IOException){
+                if(e is ServerBusy)throw e
+                checkLink()
+                RouteTrial(label,null,null)
+            }finally{test.connectionPool.evictAll()}
+        }}.awaitAll()
+        val fastest=trials.singleOrNull()?:choose(trials)?:throw IOException("No usable test route")
+        pinned=addresses[trials.indexOf(fastest)]
+        edges.clear()
+        RouteChoice(fastest.label,trials)
+    }
     private fun probe():Double {
         checkLink()
         val timing=exchange(timer,0)
@@ -150,16 +192,19 @@ class Engine(private val server:String, private val low:Boolean, private val con
     }
     suspend fun previewRoute():Pair<Double,String?> = withContext(Dispatchers.IO) {
         try {
+            selectRoute()
             probe()
             val times=List(5){ensureActive(); delay(100);probe()}
             median(times)!! to edges.firstOrNull()
         }finally{stop()}
     }
-    suspend fun run(network:String,cell:Boolean):Result=withContext(Dispatchers.IO) {
+    suspend fun run(network:String,cell:Boolean,local:(suspend ()->RouterSample?)?=null):Result=withContext(Dispatchers.IO) {
         val start=System.nanoTime()
         try {
             emit(Live("Connecting"))
+            val route=selectRoute()
             repeat(2){probe()}
+            val home=local?.let { sample->async{sample()} }
             val rounds=if(gaming)24 else if(low)12 else 16
             val idle=mutableListOf<Double>()
             repeat(rounds) { i ->
@@ -170,6 +215,7 @@ class Engine(private val server:String, private val low:Boolean, private val con
                 if(log.size-idle.size>rounds/4)throw IOException("Too few responses")
                 delay(if(gaming)125 else 90)
             }
+            val router=home?.await()
             val baseline=log.toList()
             val edge=edges.joinToString().ifEmpty{null}
             val ping=median(idle)!!
@@ -179,7 +225,7 @@ class Engine(private val server:String, private val low:Boolean, private val con
             val up=transfer(true,ping,down.rate,idle)
             checkLink()
             Result(down,up,idle,total.get(),(System.nanoTime()-start)/1e9,server,network,cell,
-                gaming=gaming,probeLog=log.toList(),lowData=low,idleLog=baseline,idleEdge=edge)
+                gaming=gaming,probeLog=log.toList(),lowData=low,idleLog=baseline,idleEdge=edge,route=route,router=router)
         } finally { stop() }
     }
     private suspend fun transfer(upload:Boolean,ping:Double,down:Double?,idle:List<Double>):Transfer=coroutineScope {

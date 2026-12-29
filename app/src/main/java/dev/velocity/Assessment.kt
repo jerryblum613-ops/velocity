@@ -65,13 +65,19 @@ private fun qualityScore(download:Double?,upload:Double?,idle:Double?,busyDown:D
 }
 
 fun Result.comparable(history:List<Result>)=history.filter {
-    it.time<time && it.transport==transport && it.network==network && it.server==server &&
+    it.time<time && it.transport==transport && it.network==network && sameEndpoint(it) &&
         it.gaming==gaming && it.lowData==lowData
 }.sortedByDescending{it.time}
 fun Result.typical(prior:List<Result>,upload:Boolean=false)=prior.filter{it.time>=time-30L*86400000}
     .takeIf{it.size>=3}?.let{median(it.map {r->if(upload)r.up.rate else r.down.rate})}
 
 fun Result.takeaway(history:List<Result>):Insight {
+    if(edgeSet().size>1)return Insight("The serving edge changed","Repeat the test on the same route before comparing timings.")
+    val local=router?.jitter
+    if(local!=null && jitter>=20 && local<=5)
+        return Insight("Steadier timing to the router","Router jitter was ${local.ms()} and server jitter was ${jitter.ms()}. Try another server to check whether the route matters.")
+    if(local!=null && local>=20 && jitter>=20)
+        return Insight("Timing varied on both paths","Try again near the router. Local congestion or how the router handles echo could affect the reading.")
     if((probeLog?.count{it==null}?:0)>=2 && (replyRate()?:100.0)<97) return Insight("Some requests went unanswered",
         "Only ${replyRate()!!.f()}% of HTTP checks returned. Repeat on a different connection to see if it persists.")
     if((penalty()?:0.0)>=50 || ping>100 || jitter>25)return insight(history)

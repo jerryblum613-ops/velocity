@@ -107,7 +107,9 @@ class Model(val app:Application):AndroidViewModel(app) {
                     }
                 }
                 engine=test
-                val r=test.run(link.name,link.kind=="Cellular").copy(transport=link.kind,gaming=gaming,signal=link.dbm,lowData=low)
+                val r=test.run(link.name,link.kind=="Cellular"){
+                    if(link.kind=="Wi-Fi")routerSample(app.manager(),net) else null
+                }.copy(transport=link.kind,gaming=gaming,signal=link.dbm,lowData=low)
                 ensureActive()
                 if(ticket!=sequence)return@launch
                 result.value=r

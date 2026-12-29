@@ -34,7 +34,7 @@ Activity checks use the targets shown in each expanded row. A reading below 65% 
 
 ## Comparisons
 
-Personal comparisons match transport, visible network name, endpoint, data limit and test mode. Previous and prior best use earlier saved matches. The median needs three earlier matches in the preceding 30 days. Hidden names, hotspots and shared network names can group unrelated connections. History trends compare equally sized oldest and newest halves of the filtered data, omitting the center observation for an odd count. Local six-hour time blocks appear only if two or more have at least three observations each.
+Personal comparisons match transport, visible network name, endpoint, reported edge and IP family, data limit and test mode. Previous and prior best use earlier saved matches. The median needs three earlier matches in the preceding 30 days. Hidden names, hotspots and shared network names can group unrelated connections. History trends compare equally sized oldest and newest halves of the filtered data, omitting the center observation for an odd count. Local six-hour time blocks appear only if two or more have at least three observations each.
 
 Plan percentages use the currently entered plan in decimal Mbps. They can exceed 100%. Wi-Fi conditions, other devices, provider scheduling, server load and client limitations all affect throughput. The estimator uses decimal GB × 8,000 / sustained Mbps in seconds. It omits protocol overhead and assumes constant rate.
 

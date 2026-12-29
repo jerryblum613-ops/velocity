@@ -1,4 +1,4 @@
-"""Offline audit for exported Velocity 5.1 JSON. Does not print network names."""
+"""Offline audit for exported Velocity 5.2 JSON. Does not print network names."""
 import json
 import math
 from pathlib import Path

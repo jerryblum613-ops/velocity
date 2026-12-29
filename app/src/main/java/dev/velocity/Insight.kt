@@ -23,7 +23,7 @@ fun Result.insight(history:List<Result>):Insight {
     if(up.rate<5) return Insight("Uploads may limit calls","Below 5 Mbps up. Pause cloud backups and test again.")
     val prior=if(network.isBlank() || network==transport) emptyList() else history.asSequence()
         .filter {it.time<time && it.time>=time-30L*86400000 && it.network==network &&
-            it.transport==transport && it.server==server && it.gaming==gaming && it.lowData==lowData && it.down.rate>0}
+            it.transport==transport && sameEndpoint(it) && it.gaming==gaming && it.lowData==lowData && it.down.rate>0}
         .toList()
     if(prior.size>=3) {
         val week=prior.filter {time-it.time<=7L*86400000}

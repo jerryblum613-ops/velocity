@@ -169,7 +169,7 @@ class MainActivity:ComponentActivity() {
                             Toggle("Save results on this device",save){save=it}
                             Note("Saving includes widget readings. Clear saved results to erase both.")
                             VelocityWidget("What gets shared?"){
-                                Note("Exports include visible network names. Shared images omit them. Test servers see your IP address and test traffic. Cloudflare may collect measurements. No analytics SDK or background monitoring.")
+                                Note("Exports include visible network names. Shared images omit them. On Wi-Fi, local echo checks use your default gateway. Test servers see your IP address and test traffic. Cloudflare may collect measurements. No analytics SDK or background monitoring.")
                             }
                             var confirm by remember { mutableStateOf(false) }
                             TextButton({confirm=true}) { Text("Clear saved results") }
@@ -178,7 +178,7 @@ class MainActivity:ComponentActivity() {
                                 dismissButton={TextButton({confirm=false}){Text("Cancel")}})
                             VelocityWidget("Download time calculator") { Calculator(result?.down?.rate?:model.latest.collectAsStateWithLifecycle().value?.down?.rate) }
                             VelocityWidget("Typeface license") { Note(remember { context.resources.openRawResource(R.raw.manrope_license).bufferedReader().use { it.readText() } }) }
-                            Space();Tech("VELOCITY   5.1.2    /    ANDROID 12+")
+                            Space();Tech("VELOCITY   5.2.0    /    ANDROID 12+")
                         }
                         }
                     }
@@ -202,7 +202,7 @@ class MainActivity:ComponentActivity() {
         custom=it=="Custom"
         if(!custom) select(EDGE)
     }
-    Note(if(server==EDGE) "Cloudflare routes your test automatically. The selected edge may be farther away than a local server." else server)
+    Note(if(server==EDGE) "Velocity checks up to two Cloudflare routes and uses the lowest warm delay. Both can reach the same location. Choose Custom for an authorized local server." else server)
     if(custom) {
         OutlinedTextField(draft,{draft=it},label={Text("Authorized HTTPS origin")},singleLine=true)
         val valid=runCatching { endpoint(draft) }.getOrNull()

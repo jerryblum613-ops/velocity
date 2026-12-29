@@ -35,6 +35,7 @@ import androidx.compose.ui.text.input.KeyboardType
 
 @Composable fun QualityPanel(r:Result){
     ScoreCard(remember(r){r.score()},r.time)
+    if(r.idleLog!=null)RouteReport(r)
     if(r.probeLog?.count{it==null}==1){
         Note("One HTTP check went unanswered. It counts toward stability, but one miss cannot establish a pattern.")
         Space(8)
@@ -225,7 +226,7 @@ fun String.validNumber()=trim().replace(',','.').toDoubleOrNull()?.takeIf{it.isF
     if(count<3)Note("The 30-day median needs three earlier matching tests. You have $count.")
     VelocityWidget("Internet plan"){PlanEditor(r.network,r.transport){revision++}}
     VelocityWidget("Which tests count?"){
-        Note("Earlier tests using the same visible network, server, mode and data limit. If Android hides network names, different connections of the same type may be grouped.")
+        Note("Earlier tests using the same visible network, server, reported edge, IP family, mode and data limit. If Android hides network names, different connections of the same type may be grouped.")
         if(national==null)Note("No verified national comparison selected for this metric and connection type.")
     }
 }
@@ -325,7 +326,7 @@ fun String.validNumber()=trim().replace(',','.').toDoubleOrNull()?.takeIf{it.isF
             }
         }
     }
-    if(a.gaming!=b.gaming || a.lowData!=b.lowData || a.server!=b.server)Note("These tests used different settings or servers.")
+    if(a.gaming!=b.gaming || a.lowData!=b.lowData || !a.sameEndpoint(b))Note("These tests used different settings or servers.")
     @Composable fun row(title:String,x:Double?,y:Double?,suffix:String,higher:Boolean=true){
         fun fmt(v:Double?)=when{
             v==null->"Unavailable"
@@ -369,4 +370,37 @@ fun String.validNumber()=trim().replace(',','.').toDoubleOrNull()?.takeIf{it.isF
     row("Jitter",a.jitter,b.jitter,"ms",false)
     row("Signal at start",a.signal?.toDouble(),b.signal?.toDouble(),"dBm")
     Space()
+}
+
+@Composable private fun RouteReport(r:Result){
+    val wifi=r.transport=="Wi-Fi"
+    val edges=r.edgeSet()
+    val server=if(r.server==EDGE)"Cloudflare" else r.server.removePrefix("https://")
+    val edge=edges.joinToString(" / ")
+    val heading=if(edge.isEmpty())server else "$server · $edge"
+    if(wifi){
+        PairStats("Router jitter",r.router?.jitter.ms(),"Server jitter",r.jitter.ms())
+    }
+    if(edges.size>1)Note("The serving edge changed. Repeat before comparing these timings.")
+    VelocityWidget("Test route · $heading"){
+        if(wifi){
+            PairStats("Router delay",r.router?.delay.ms(),"Server delay",r.ping.ms())
+            if(r.router==null)Note("No reliable router reading. Some devices and routers block local echo, and IPv6-only networks have no IPv4 gateway.")
+            else{
+                Note("Local echo · ${r.router.times.filterNotNull().size} of ${r.router.times.size} replies. The router may give echo a lower priority than ordinary traffic.")
+                Note("Router times in ms · "+r.router.times.joinToString { it?.f()?:"miss" })
+            }
+            Space(10)
+        }
+        Note("Delay is the time for a round trip. Jitter is how much it varies. The score uses the server path, including the network beyond your router.")
+        r.route?.let { route->
+            Line("Selected route",route.selected)
+            if(route.trials.size>1){
+                route.trials.forEach{trial->Line(listOfNotNull(trial.label,trial.edge).joinToString(" · "),trial.medianMs.ms())}
+                Note("Selection used the lowest available median of three warm checks. The test then took fresh readings. Different addresses may reach the same edge.")
+            }else Note("Only one address was returned. A closer server may exist on another network.")
+        }?:Note(if(r.server==EDGE)"The system controls this route." else "Using your chosen server.")
+        if(r.server==EDGE)Note("Cloudflare routes traffic automatically. An edge code identifies a serving location, without measuring geographic distance.")
+    }
+    Space(8)
 }

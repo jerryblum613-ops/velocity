@@ -30,7 +30,7 @@ fun Result.reason(use:Use)=when {
 fun Result.penalty()=listOfNotNull(down.loaded,up.loaded).maxOrNull()?.let { max(0.0,it-ping) }
 fun Result.advice()=buildList {
     if(ping>100) add("Long idle response. Compare a nearer endpoint and test without a VPN if appropriate.")
-    if(jitter>25) add("Uneven timing. Move closer to the router and compare with Ethernet.")
+    if(jitter>25) add("Uneven server timing. Compare router jitter and try a different endpoint before drawing conclusions about Wi-Fi.")
     if((penalty()?:0.0)>50) add("Delay rose under load. Congestion or buffering is possible. Pause syncing or try smart queue management on the router.")
     if(up.rate<5) add("Upload may limit video calls. Pause backups and retest.")
     if(down.rate<15) add("Limited download capacity. Compare off-peak hours and another network.")

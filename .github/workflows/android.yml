@@ -56,7 +56,7 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" Velocity-debug.apk* build/site/release.json build/Velocity-screens.zip --verify-tag --repo "$GITHUB_REPOSITORY" --title "Velocity $GITHUB_REF_NAME • debug" --notes "Android 12+. Debug-signed testing build. Velocity 5.1 installs alongside 5.0 with separate history. Quick defaults to 12 MB. Full accuracy allows up to 576 MB plus overhead. Includes the Stability stop fix. If you installed the short-lived 5.1.1 test build, export its history before removing it to change debug signatures. See MEASUREMENT.md for the timing and scoring audit." --generate-notes
+          gh release create "$GITHUB_REF_NAME" Velocity-debug.apk* build/site/release.json build/Velocity-screens.zip --verify-tag --repo "$GITHUB_REPOSITORY" --title "Velocity $GITHUB_REF_NAME • debug" --notes "Android 12+. Debug-signed testing build. Velocity 5.2 installs alongside 5.1 with separate history. Quick defaults to 12 MB. Full accuracy allows up to 576 MB plus overhead. Includes automatic route comparison and separate Wi-Fi gateway jitter. See MEASUREMENT.md for the timing and scoring audit." --generate-notes
   pages:
     needs: release
     runs-on: ubuntu-latest
