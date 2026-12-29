@@ -83,6 +83,7 @@ class AccuracyTest {
                     Thread.sleep(115)
                     active.decrementAndGet()
                     return MockResponse().setBody(okio.Buffer().write(ByteArray(if(post)0 else n)))
+                        .setBodyDelay(if(post)0L else 125L,TimeUnit.MILLISECONDS)
                 }
             }
             val r=runBlocking{Engine(s.url("/").toString().trimEnd('/'),true,{true}){}.run("Test",false)}

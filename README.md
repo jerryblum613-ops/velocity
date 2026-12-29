@@ -1,4 +1,4 @@
-# Velocity 5.2
+# Velocity 5.3
 
 [Score formula, activity rules and national reference sources](SCORING.md)
 
@@ -30,8 +30,8 @@ The debug APK is in `app/build/outputs/apk/debug`. Android generates a local deb
 
 Velocity uses the [documented Cloudflare speed test endpoints](https://github.com/cloudflare/speedtest#api-reference) with automatic anycast routing by default. This is an independent client with its own methodology. It does not use Cloudflare's scoring or reproduce the results of another app. Confirm provider terms and capacity before scaling distribution. Use an authorized dedicated origin for sustained deployments.
 
-- [Accuracy audit and real-network validation](MEASUREMENT.md). Quick defaults to 12 MB of payload. Full accuracy allows up to 576 MB plus overhead. Both use warmed HTTP/1.1 connections and independent idle, download and upload timing. Short phases may lack sufficient timing replies.
-- Install Velocity 5.2 alongside 5.1 to keep the earlier history accessible. The new testing package uses its own storage.
+- [Accuracy audit and real-network validation](MEASUREMENT.md). Full defaults on unmetered Wi-Fi and Ethernet, with up to 576 MB of payload. Other connections default to Quick, up to 12 MB. Both use additional protocol overhead. Both use warmed HTTP/1.1 connections and independent idle, download and upload timing. Short phases may lack sufficient timing replies.
+- Install Velocity 5.3 alongside 5.2 to keep the earlier history accessible. The new testing package uses its own storage.
 - Changing the active Android network aborts a run. Backgrounding cancels bulk tests. No continuous background service. History groups by visible name and transport, so redacted or identical names can combine connections. Signal and cellular details vary by device, permissions and active subscription.
 
 ## Optional origin
@@ -48,7 +48,7 @@ Replace the hostname with your own DNS name and choose Settings → Test server 
 
 ## Release
 
-Configure Pages to use GitHub Actions. Update versionCode and versionName together, then push a matching vX.Y.Z tag. The Android workflow tests, runs lint, verifies the debug APK, creates a release with SHA-256 and JSON metadata, and deploys the generated site. Set the Pages environment to permit version tags. To render locally, run `python3 site/build.py Velocity-debug.apk v5.2.0 jerryblum613-ops/velocity` from the root with the verified APK. Output is under build/site.
+Configure Pages to use GitHub Actions. Update versionCode and versionName together, then push a matching vX.Y.Z tag. The Android workflow tests, runs lint, verifies the debug APK, creates a release with SHA-256 and JSON metadata, and deploys the generated site. Set the Pages environment to permit version tags. To render locally, run `python3 site/build.py Velocity-debug.apk v5.3.0 jerryblum613-ops/velocity` from the root with the verified APK. Output is under build/site.
 
 ## Privacy
 

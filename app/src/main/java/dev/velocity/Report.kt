@@ -226,7 +226,7 @@ fun String.validNumber()=trim().replace(',','.').toDoubleOrNull()?.takeIf{it.isF
     if(count<3)Note("The 30-day median needs three earlier matching tests. You have $count.")
     VelocityWidget("Internet plan"){PlanEditor(r.network,r.transport){revision++}}
     VelocityWidget("Which tests count?"){
-        Note("Earlier tests using the same visible network, server, reported edge, IP family, mode and data limit. If Android hides network names, different connections of the same type may be grouped.")
+        Note("Earlier tests using the same visible network, server, reported edge, IP family, timing method, mode and data limit. If Android hides network names, different connections of the same type may be grouped.")
         if(national==null)Note("No verified national comparison selected for this metric and connection type.")
     }
 }
@@ -378,6 +378,11 @@ fun String.validNumber()=trim().replace(',','.').toDoubleOrNull()?.takeIf{it.isF
     val server=if(r.server==EDGE)"Cloudflare" else r.server.removePrefix("https://")
     val edge=edges.joinToString(" / ")
     val heading=if(edge.isEmpty())server else "$server · $edge"
+    if(r.timings!=null){
+        val raw=median(r.timings.readings.take(r.idleLog?.size?:0).mapNotNull{it?.httpMs})
+        if(r.timings.adjusted)PairStats("Est. network delay",r.ping.ms(),"HTTP response",raw.ms())
+        else Line("Idle HTTP delay",r.ping.ms())
+    }
     if(wifi){
         PairStats("Router jitter",r.router?.jitter.ms(),"Server jitter",r.jitter.ms())
     }
@@ -392,6 +397,12 @@ fun String.validNumber()=trim().replace(',','.').toDoubleOrNull()?.takeIf{it.isF
             }
             Space(10)
         }
+        r.tcpSetup?.takeIf{it.size>=3}?.let{
+            Line("TCP connect",median(it).ms())
+            Note("Median of ${it.size} actual socket connections before TLS. This includes local scheduling and excludes HTTP processing.")
+        }
+        if(r.timings?.adjusted==true)Note("Estimated network delay excludes the processing time Cloudflare reported for each reply. HTTP response includes it.")
+        else Note("No complete set of server timings. These HTTP readings include server work.")
         Note("Delay is the time for a round trip. Jitter is how much it varies. The score uses the server path, including the network beyond your router.")
         r.route?.let { route->
             Line("Selected route",route.selected)

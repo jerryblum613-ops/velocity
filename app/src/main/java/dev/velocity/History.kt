@@ -26,14 +26,17 @@ import androidx.compose.ui.input.pointer.pointerInput
 
 fun Result.date():String=DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT).format(Date(time))
 fun csv(rows:List<Result>)=buildString {
-    appendLine("epoch_ms,network,transport,down_mbps,up_mbps,idle_ms,jitter_ms,loaded_down_ms,loaded_up_ms,seconds,payload_bytes,server,download_jitter_ms,upload_jitter_ms,profile,down_ns,up_ns,down_bytes,up_bytes,route,edge,router_ms,router_jitter_ms")
+    appendLine("epoch_ms,network,transport,down_mbps,up_mbps,idle_ms,jitter_ms,loaded_down_ms,loaded_up_ms,seconds,payload_bytes,server,download_jitter_ms,upload_jitter_ms,profile,down_ns,up_ns,down_bytes,up_bytes,route,edge,router_ms,router_jitter_ms,timing_basis,idle_http_ms,whole_down_mbps,steady_bytes,steady_ns")
     rows.forEach { r ->
         val safe="'"+r.network.replace("\"","\"\"")
         appendLine(listOf(r.time,"\"$safe\"",r.transport,r.down.rate,r.up.rate,r.ping,r.jitter,
             r.down.loaded?:"",r.up.loaded?:"",r.seconds,r.bytes,r.server,r.down.stats?.jitter?:"",r.up.stats?.jitter?:"",
                 if(r.lowData)"quick" else "full",r.down.stats?.durationNs?:"",r.up.stats?.durationNs?:"",
                 r.down.stats?.measuredBytes?:"",r.up.stats?.measuredBytes?:"",r.route?.selected?:"",r.edgeSet().joinToString("|"),
-                r.router?.delay?:"",r.router?.jitter?:"").joinToString(","))
+                r.router?.delay?:"",r.router?.jitter?:"",if(r.timings?.adjusted==true)"estimated_network" else "http",
+                r.timings?.let{median(it.readings.take(r.idleLog?.size?:0).mapNotNull{probe->probe?.httpMs})}?:"",
+                r.down.stats?.let{mbps(it.measuredBytes,it.durationNs)}?:"",
+                r.down.stats?.steady?.bytes?:"",r.down.stats?.steady?.nanos?:"").joinToString(","))
     }
 }
 @OptIn(ExperimentalMaterial3Api::class,ExperimentalFoundationApi::class)

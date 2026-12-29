@@ -59,13 +59,20 @@ class MainActivity:ComponentActivity() {
     var theme by remember { mutableStateOf(prefs.getString("theme","Dark")!!.replace("OLED","Dark")) }
     var unit by remember { pref("unit","Mbps") }
     var server by remember { pref("server",EDGE) }
-    var low by remember { mutableStateOf(prefs.getBoolean("low",true)) }
+    var link by remember { mutableStateOf(Link("Checking")) }
+    // Keep metered choices separate so a home Wi-Fi preference never opts a mobile line into Full.
+    val profileKey=if(link.preferFull)"quick_home" else "quick_limited"
+    var low by remember(profileKey){mutableStateOf(prefs.getBoolean(profileKey,!link.preferFull))}
+    val changeProfile:(Boolean)->Unit={quick->
+        low=quick
+        prefs.edit().putBoolean(profileKey,quick).apply()
+    }
     var reduced by remember { mutableStateOf(prefs.getBoolean("motion",false)) }
     var save by remember { mutableStateOf(prefs.getBoolean("save",true)) }
     var monitor by remember { mutableStateOf(prefs.getBoolean("monitor",false)) }
     LaunchedEffect(theme,unit,server,low,reduced,save,monitor) {
         prefs.edit().putString("theme",theme).putString("unit",unit).putString("server",server)
-            .putBoolean("low",low).putBoolean("motion",reduced).putBoolean("save",save)
+            .putBoolean("motion",reduced).putBoolean("save",save)
             .putBoolean("monitor",monitor).apply()
     }
     val dark=theme=="Dark" || (theme=="Dynamic" && isSystemInDarkTheme())
@@ -79,7 +86,6 @@ class MainActivity:ComponentActivity() {
         }
     }
     var tab by rememberSaveable(home) { mutableIntStateOf(0) }
-    var link by remember { mutableStateOf(Link("Checking")) }
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     var signals by remember { mutableStateOf(listOf<Double>()) }
     var changes by remember { mutableStateOf(listOf<String>()) }
@@ -139,7 +145,7 @@ class MainActivity:ComponentActivity() {
                                 "Stability" -> Stability(server,off)
                                 else -> key(mode) {
                                     val live by model.live.collectAsStateWithLifecycle()
-                                    Everyday(mode,link,live,result,running,low,off,model,server,save){ top(0) }
+                                    Everyday(mode,link,live,result,running,low,off,model,server,save,changeProfile){ top(0) }
                                 }
                             }
                         }
@@ -157,7 +163,8 @@ class MainActivity:ComponentActivity() {
                             Chips(listOf("Mbps","MB/s","Gbps"),unit){unit=it}
                             Toggle("Reduce motion & haptics",reduced){reduced=it}
                             Section(0,"Test profile")
-                            Chips(listOf("Quick test","Full accuracy test"),if(low)"Quick test" else "Full accuracy test"){low=it=="Quick test"}
+                            Chips(listOf("Quick test","Full accuracy test"),if(low)"Quick test" else "Full accuracy test"){changeProfile(it=="Quick test")}
+                            Note(if(link.preferFull)"For unmetered Wi-Fi and Ethernet" else "For mobile, metered and other connections")
                             Note(if(low)"Up to 12 MB plus overhead. Fast connections can finish before enough timing samples arrive."
                                 else "Up to 576 MB plus overhead. Longer measurements for fast connections. Watch your mobile data allowance.")
                             Toggle("Monitor signal while open",monitor){monitor=it}
@@ -178,7 +185,7 @@ class MainActivity:ComponentActivity() {
                                 dismissButton={TextButton({confirm=false}){Text("Cancel")}})
                             VelocityWidget("Download time calculator") { Calculator(result?.down?.rate?:model.latest.collectAsStateWithLifecycle().value?.down?.rate) }
                             VelocityWidget("Typeface license") { Note(remember { context.resources.openRawResource(R.raw.manrope_license).bufferedReader().use { it.readText() } }) }
-                            Space();Tech("VELOCITY   5.2.0    /    ANDROID 12+")
+                            Space();Tech("VELOCITY   5.3.0    /    ANDROID 12+")
                         }
                         }
                     }

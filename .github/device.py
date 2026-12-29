@@ -28,11 +28,11 @@ def tap(title):
     raise RuntimeError((title,[i.get('text') for i in doc.iter('node')]))
 assert sh('getprop ro.kernel.qemu').strip()=='1' or sh('getprop ro.boot.qemu').strip()=='1'
 adb('install','-r','app/build/outputs/apk/debug/app-debug.apk')
-(out/'startup.txt').write_text(sh('am start -W -S -n dev.velocity.v52/dev.velocity.MainActivity'))
+(out/'startup.txt').write_text(sh('am start -W -S -n dev.velocity.v53/dev.velocity.MainActivity'))
 print((out/'startup.txt').read_text())
 time.sleep(2)
 snap('idle')
-sh('dumpsys gfxinfo dev.velocity.v52 reset')
+sh('dumpsys gfxinfo dev.velocity.v53 reset')
 # Sample the guest framebuffer on the host. Android screenrecord can exhaust
 # the software encoder on hosted devices. Preserve actual capture timestamps.
 def sample(folder,seconds):
@@ -65,15 +65,15 @@ try:
     tap('Quick test')
     encode('reviewVideo')
     # Profile a warm route with the recorder off.
-    sh('dumpsys gfxinfo dev.velocity.v52 reset')
+    sh('dumpsys gfxinfo dev.velocity.v53 reset')
     for destination in ['Network','History','Settings']:
         tap(destination)
     tap('Test')
     tap('Speed')
     snap('light-idle')
-    (out/'navigation.txt').write_text(sh('dumpsys gfxinfo dev.velocity.v52 framestats'))
+    (out/'navigation.txt').write_text(sh('dumpsys gfxinfo dev.velocity.v53 framestats'))
     print('Navigation', (out/'navigation.txt').read_text()[:530])
-    sh('dumpsys gfxinfo dev.velocity.v52 reset')
+    sh('dumpsys gfxinfo dev.velocity.v53 reset')
     tap('Start test')
     sample('testVideo',.5)
     snap('testing')
@@ -89,7 +89,7 @@ try:
             break
         time.sleep(1)
     snap('outcome')
-    (out/'speed.txt').write_text(sh('dumpsys gfxinfo dev.velocity.v52 framestats'))
+    (out/'speed.txt').write_text(sh('dumpsys gfxinfo dev.velocity.v53 framestats'))
     print('Measurement', (out/'speed.txt').read_text()[:530])
     sh('uiautomator dump /sdcard/screen.xml')
     doc=ET.fromstring(adb('exec-out','cat','/sdcard/screen.xml'))
@@ -140,9 +140,9 @@ try:
     time.sleep(1)
     snap('compact')
 finally:
-    (out/'frames.txt').write_text(sh('dumpsys gfxinfo dev.velocity.v52 framestats'))
+    (out/'frames.txt').write_text(sh('dumpsys gfxinfo dev.velocity.v53 framestats'))
     print((out/'frames.txt').read_text()[:850])
     (out/'crash.txt').write_text(sh('logcat -b crash -d'))
 
 
-    assert 'Process: dev.velocity.v52,' not in (out/'crash.txt').read_text()
+    assert 'Process: dev.velocity.v53,' not in (out/'crash.txt').read_text()

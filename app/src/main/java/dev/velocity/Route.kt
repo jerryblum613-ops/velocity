@@ -19,7 +19,7 @@ fun choose(trials:List<RouteTrial>)=trials.filter{it.medianMs?.let{ms->ms.isFini
 
 fun Result.edgeSet()=(idleEdge?.split(", ").orEmpty()+down.stats?.edgeCodes.orEmpty()+
     up.stats?.edgeCodes.orEmpty()).toSet()
-fun Result.sameEndpoint(other:Result)=server==other.server && edgeSet()==other.edgeSet() &&
+fun Result.sameEndpoint(other:Result)=server==other.server && timings?.adjusted==other.timings?.adjusted && edgeSet()==other.edgeSet() &&
     edgeSet().size<=1 && route?.selected?.substringBefore(" ")==other.route?.selected?.substringBefore(" ")
 
 data class RouterSample(val times:List<Double?>) {

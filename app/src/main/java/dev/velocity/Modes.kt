@@ -241,7 +241,7 @@ val tabs=listOf("Test","Network","History","Settings")
     }
 }
 @Composable fun Everyday(mode:String,link:Link,live:Live,result:Result?,running:Boolean,low:Boolean,
-                         reduced:Boolean,model:Model,server:String,save:Boolean,onStart:()->Unit={}) {
+                         reduced:Boolean,model:Model,server:String,save:Boolean,chooseProfile:((Boolean)->Unit)?=null,onStart:()->Unit={}) {
     val gaming=mode=="Gaming"
     val wasGaming by model.gaming.collectAsStateWithLifecycle()
     val r=result?.takeIf {it.gaming==gaming}
@@ -272,15 +272,21 @@ val tabs=listOf("Test","Network","History","Settings")
             } else if(r==null)state.problem?.let {IssueLine(it)}
             else {
                 if(r.down.stats?.short==true || r.up.stats?.short==true){
-                    Note(if(r.lowData)"Short sample. Choose Full accuracy test in Settings for a longer reading." else "Short sample. Repeat to check consistency.")
+                    Note(if(r.lowData)"Brief sample. Select Full below to measure sustained speed." else "Short sample. Repeat to check consistency.")
                     Space(8)
                 }
                 QualityPanel(r)
                 InsightBlock(r,model.results.collectAsStateWithLifecycle().value)
             }
             Space(if(r==null && !running && !gaming)3 else 12)
+            if(!running && state.problem!=Problem.OFFLINE && chooseProfile!=null){
+                Chips(listOf("Quick · 12 MB","Full · 576 MB"),if(low)"Quick · 12 MB" else "Full · 576 MB"){
+                    chooseProfile(it.startsWith("Quick"))
+                }
+                Space(8)
+            }
             if(state.problem!=Problem.OFFLINE)Action(if(running)"Stop test" else if(r!=null)"Test again" else if(state.problem!=null)"Try again" else if(gaming)"Test gaming" else "Start test",running) {
-                if(running) model.cancel() else {model.start(server,low,save,gaming);onStart()}
+                if(running) model.cancel() else {model.start(server,low,save,gaming,link.preferFull);onStart()}
             }
             if(!running && r==null) {
                 Space(17)
@@ -292,7 +298,7 @@ val tabs=listOf("Test","Network","History","Settings")
                         Text(selected,fontFamily=Display,fontSize=16.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                     }
                     Column(horizontalAlignment=Alignment.End){
-                        Text(if(low)"Quick test" else "Full accuracy test",color=muted,fontSize=13.sp)
+                        Text("Payload limit",color=muted,fontSize=13.sp)
                         Text("${if(low)12 else 576} MB + overhead",fontFamily=Display,fontSize=16.sp)
                     }
                 }

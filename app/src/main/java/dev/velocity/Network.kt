@@ -8,7 +8,9 @@ import android.telephony.*
 import java.net.*
 
 data class Link(val kind:String="Offline",val name:String=kind,val dbm:Int?=null,
-                val info:Map<String,String> = emptyMap(),val validated:Boolean=false)
+                val info:Map<String,String> = emptyMap(),val validated:Boolean=false,val unmetered:Boolean=false){
+    val preferFull get()=unmetered && kind in listOf("Wi-Fi","Ethernet")
+}
 
 fun Context.manager()=getSystemService(ConnectivityManager::class.java)!!
 fun Context.link():Link {
@@ -85,7 +87,8 @@ fun Context.link():Link {
         data["Gateway"]=p.routes.firstOrNull { it.isDefaultRoute }?.gateway?.hostAddress ?: "Unavailable"
         data["DNS"]=p.dnsServers.joinToString("\n") { it.hostAddress.orEmpty() }.ifEmpty { "Unavailable" }
     }
-    return Link(kind,name,signal,data,caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
+    return Link(kind,name,signal,data,caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
 }
 
 fun Link.quality():String {

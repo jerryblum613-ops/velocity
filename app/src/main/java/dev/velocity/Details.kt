@@ -77,7 +77,17 @@ fun Result.advice()=buildList {
         Line("Packet loss","Unavailable over HTTP")
         Line("Profile",if(r.lowData)"Quick test" else "Full accuracy test")
         r.idleEdge?.let{Line("Idle edge",it)}
-        Note("Idle HTTP times in ms · "+(r.idleLog?:r.idle).joinToString { it?.f()?:"miss" })
+        Note("Idle times in ms · "+(r.idleLog?:r.idle).joinToString { it?.f()?:"miss" })
+        r.timings?.let{series->
+            val sizes=listOf(r.idleLog?.size?:0,r.down.stats?.probes?.size?:0,r.up.stats?.probes?.size?:0)
+            var offset=0
+            listOf("Idle","Download","Upload").forEachIndexed{i,label->
+                val slice=series.readings.drop(offset).take(sizes[i])
+                Line("$label HTTP",median(slice.mapNotNull{it?.httpMs}).ms())
+                if(series.adjusted)Line("Server work",median(slice.mapNotNull{it?.processingMs}).ms())
+                offset+=sizes[i]
+            }
+        }
         listOf("Download" to r.down,"Upload" to r.up).forEach { (title,t)->
             t.stats?.let{m->
                 Rule()
@@ -87,7 +97,12 @@ fun Result.advice()=buildList {
                 if(m.capped)Note("Reached the payload limit.")
                 if(m.limitAdvertised)Note("Server advertises a request limit. This does not prove a speed cap.")
                 if(m.reconnects>0)Note("Reconnecting may have reduced throughput.")
-                Note("Loaded HTTP times in ms · "+m.probes.joinToString { it?.f()?:"miss" }.ifEmpty{"Unavailable"})
+                m.steady?.let{window->
+                    Line("Sustained",window.rate.f()+" Mbps")
+                    Line("Full transfer",mbps(m.measuredBytes,m.durationNs).f()+" Mbps")
+                    Note("Sustained speed counts ${(window.bytes/1e6).f()} MB over ${(window.nanos/1e9).f()} s after ramp-up and before the first stream finished.")
+                }
+                Note("Loaded times in ms · "+m.probes.joinToString { it?.f()?:"miss" }.ifEmpty{"Unavailable"})
             }
         }
         Note("Warm-up counts toward data use only. Rates include request delays and upload acknowledgements. Peaks can be bursty. Compare another authorized server to check for a route or server limit.")

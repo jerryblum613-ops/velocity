@@ -18,7 +18,8 @@ data class Result(val down:Transfer, val up:Transfer, val idle:List<Double>, val
                   val seconds:Double, val server:String, val network:String, val cell:Boolean,
                   val time:Long=System.currentTimeMillis(), val transport:String=if(cell) "Cellular" else "Wi-Fi",val gaming:Boolean=false,val probeLog:List<Double?>?=null,val signal:Int?=null,val lowData:Boolean=false,
                   val idleLog:List<Double?>?=null, val idleEdge:String?=null,
-                  val route:RouteChoice?=null,val router:RouterSample?=null) {
+                  val route:RouteChoice?=null,val router:RouterSample?=null,
+                  val timings:ProbeSeries?=null,val tcpSetup:List<Double>?=null) {
     val ping get() = median(idle)!!
     val jitter get() = median(changes(idleLog?:idle)) ?: error("Missing idle timing pairs")
 }
@@ -45,8 +46,18 @@ class Engine(private val server:String, private val low:Boolean, private val con
         var sent=0L
         var headers=0L
         var opened=false
+        var tcpStart=0L
+        var tcpMs:Double?=null
         var edge:String?=null
-        override fun connectStart(call:Call, inetSocketAddress:java.net.InetSocketAddress, proxy:java.net.Proxy){opened=true}
+        var serverMs:Double?=null
+        val reading get()=ProbeTiming((headers-sent)/1e6,serverMs)
+        override fun connectStart(call:Call, inetSocketAddress:java.net.InetSocketAddress, proxy:java.net.Proxy){
+            opened=true
+            if(proxy.type()==java.net.Proxy.Type.DIRECT)tcpStart=System.nanoTime()
+        }
+        override fun secureConnectStart(call:Call){
+            if(tcpStart!=0L)tcpMs=(System.nanoTime()-tcpStart)/1e6
+        }
         override fun requestHeadersStart(call:Call){sent=System.nanoTime()}
         override fun responseHeadersEnd(call:Call,response:Response){headers=System.nanoTime()}
     }
@@ -66,6 +77,8 @@ class Engine(private val server:String, private val low:Boolean, private val con
     private val timer=lane().newBuilder().callTimeout(3,TimeUnit.SECONDS).build()
     private val lanes=List(Profile(low,false,server==EDGE).workers){lane()}
     private val total=AtomicLong()
+    private val handshakes=java.util.concurrent.CopyOnWriteArrayList<Double>()
+    private val recorded=mutableListOf<ProbeTiming?>()
     private val log=java.util.concurrent.CopyOnWriteArrayList<Double?>()
     @Volatile private var stopped=false
     @Volatile private var activeProbe:Call?=null
@@ -122,6 +135,7 @@ class Engine(private val server:String, private val low:Boolean, private val con
             if(response.header("RateLimit")!=null || response.header("X-RateLimit-Limit")!=null)limited=true
             if(cloud)response.header("CF-Ray")?.substringAfterLast('-')?.takeIf{edgePattern.matches(it)}?.let{timing.edge=it;edges.add(it)}
             if(count!=null && timing.opened)reconnects.incrementAndGet()
+            if(cloud && size==0)timing.serverMs=processingMs(response.headers.values("Server-Timing"),(timing.headers-timing.sent)/1e6)
             val source=response.body!!.source()
             if(block!=null){
                 // Drain the small acknowledgement for reuse. Never count unconfirmed writes.
@@ -167,7 +181,7 @@ class Engine(private val server:String, private val low:Boolean, private val con
                     checkLink()
                     exchange(test,0)
                 }
-                RouteTrial(label,median(samples.map{(it.headers-it.sent)/1e6}),samples.last().edge)
+                RouteTrial(label,median(ProbeSeries(samples.map{it.reading}).values().filterNotNull()),samples.last().edge)
             }catch(e:IOException){
                 if(e is ServerBusy)throw e
                 checkLink()
@@ -179,23 +193,25 @@ class Engine(private val server:String, private val low:Boolean, private val con
         edges.clear()
         RouteChoice(fastest.label,trials)
     }
-    private fun probe():Double {
+    private fun probe():ProbeTiming {
         checkLink()
         val timing=exchange(timer,0)
         if(timing.headers<=timing.sent)throw IOException("Invalid probe timing")
-        return (timing.headers-timing.sent)/1e6
+        return timing.reading
     }
-    internal fun attempt():Double?=try{probe()}catch(e:IOException){
+    private fun measure():ProbeTiming?=try{probe()}catch(e:IOException){
         if(e is ServerBusy)throw e
         checkLink()
         null
     }
+    // Stability reports wall-clock HTTP response times throughout a session.
+    internal fun attempt():Double?=measure()?.httpMs
     suspend fun previewRoute():Pair<Double,String?> = withContext(Dispatchers.IO) {
         try {
             selectRoute()
             probe()
             val times=List(5){ensureActive(); delay(100);probe()}
-            median(times)!! to edges.firstOrNull()
+            median(ProbeSeries(times).values().filterNotNull())!! to edges.firstOrNull()
         }finally{stop()}
     }
     suspend fun run(network:String,cell:Boolean,local:(suspend ()->RouterSample?)?=null):Result=withContext(Dispatchers.IO) {
@@ -203,12 +219,15 @@ class Engine(private val server:String, private val low:Boolean, private val con
         try {
             emit(Live("Connecting"))
             val route=selectRoute()
-            repeat(2){probe()}
+            exchange(timer,0).tcpMs?.let{handshakes.add(it)}
+            probe()
             val home=local?.let { sample->async{sample()} }
             val rounds=if(gaming)24 else if(low)12 else 16
             val idle=mutableListOf<Double>()
             repeat(rounds) { i ->
-                val ms=attempt()
+                val reading=measure()
+                recorded.add(reading)
+                val ms=reading?.estimate
                 log.add(ms)
                 if(ms!=null)idle.add(ms)
                 emit(Live("Idle latency",progress=(i+1)*.16f/rounds,ping=ms,timing=log.map{it?:0.0},idleTiming=idle.toList(),gaps=log.indices.filter{log[it]==null}.toSet()))
@@ -216,16 +235,28 @@ class Engine(private val server:String, private val low:Boolean, private val con
                 delay(if(gaming)125 else 90)
             }
             val router=home?.await()
-            val baseline=log.toList()
+            val baseline=ProbeSeries(recorded.toList()).values()
             val edge=edges.joinToString().ifEmpty{null}
+            idle.clear()
+            idle.addAll(baseline.filterNotNull())
             val ping=median(idle)!!
             emit(Live("Downloading",progress=.16f,ping=ping,timing=log.map{it?:0.0},idleTiming=idle,gaps=log.indices.filter{log[it]==null}.toSet()))
             val down=transfer(false,ping,null,idle)
             emit(Live("Uploading",progress=.58f,down=down.rate,ping=ping,bytes=total.get(),timing=log.map{it?:0.0},idleTiming=idle,gaps=log.indices.filter{log[it]==null}.toSet()))
             val up=transfer(true,ping,down.rate,idle)
             checkLink()
-            Result(down,up,idle,total.get(),(System.nanoTime()-start)/1e9,server,network,cell,
-                gaming=gaming,probeLog=log.toList(),lowData=low,idleLog=baseline,idleEdge=edge,route=route,router=router)
+            // Use one timing basis across all three phases, including jitter.
+            val timings=ProbeSeries(recorded.toList())
+            val finalLog=timings.values()
+            val quiet=finalLog.take(rounds)
+            fun finish(t:Transfer,offset:Int):Transfer {
+                val stats=requireNotNull(t.stats)
+                val values=finalLog.subList(offset,offset+stats.probes.size).toList()
+                return t.copy(loaded=median(values.filterNotNull().takeIf{it.size>=3}?:emptyList()),
+                    stats=stats.copy(probes=values))
+            }
+            Result(finish(down,rounds),finish(up,rounds+down.stats!!.probes.size),quiet.filterNotNull(),total.get(),(System.nanoTime()-start)/1e9,server,network,cell,
+                gaming=gaming,probeLog=finalLog,lowData=low,idleLog=quiet,idleEdge=edge,route=route,router=router,timings=timings,tcpSetup=handshakes.toList())
         } finally { stop() }
     }
     private suspend fun transfer(upload:Boolean,ping:Double,down:Double?,idle:List<Double>):Transfer=coroutineScope {
@@ -242,12 +273,16 @@ class Engine(private val server:String, private val low:Boolean, private val con
         limited=false
         val sizes=lanes.map { client-> async {
             val timing=exchange(client,profile.warm,block)
-            profile.next(profile.warm,System.nanoTime()-timing.sent,ping)
+            if(!upload)timing.tcpMs?.let{handshakes.add(it)}
+            val done=System.nanoTime()
+            profile.firstChunk(done-timing.headers,done-timing.sent,ping)
         }}.awaitAll()
         reconnects.set(0)
         val requests=java.util.concurrent.atomic.AtomicInteger()
         val active=java.util.concurrent.atomic.AtomicInteger()
         val closing=java.util.concurrent.atomic.AtomicBoolean()
+        val boundary=java.util.concurrent.atomic.AtomicReference<Cut?>()
+        var ramp:Cut?=null
         val start=System.nanoTime()
         val workers=lanes.mapIndexed { i,client -> async {
             var size=sizes[i]
@@ -265,14 +300,17 @@ class Engine(private val server:String, private val low:Boolean, private val con
                 } finally {active.decrementAndGet()}
                 size=profile.next(n,end-t,ping)
             }
+            if(!upload && !low)boundary.compareAndSet(null,Cut(count.get(),System.nanoTime()-start))
             end
         }}
         val monitor=launch {
             while(workers.any{it.isActive}){
                 if(active.get()==0){delay(10);continue}
-                val ms=attempt()
+                val reading=measure()
+                val ms=reading?.estimate
                 ensureActive()
                 if(active.get()>0){
+                    recorded.add(reading)
                     probes.add(ms)
                     log.add(ms)
                 }
@@ -289,6 +327,7 @@ class Engine(private val server:String, private val low:Boolean, private val con
             val bytes=count.get()
             val now=System.nanoTime()
             val elapsed=now-start
+            if(!upload && !low && ramp==null && elapsed>=1_000_000_000L)ramp=Cut(bytes,elapsed)
             val rate=mbps(bytes,elapsed)
             if(elapsed>=nextCheck){
                 rates.add(rate)
@@ -311,8 +350,9 @@ class Engine(private val server:String, private val low:Boolean, private val con
         val bytes=count.get()
         if(bytes<=0L || end<=start)throw IOException("Insufficient transfer data")
         if(end>last)trace.add(chart.sample(end,bytes))
+        val steady=steadyInterval(ramp,boundary.get(),bytes,end-start)
         val stats=PhaseStats(probes.toList(),bytes,end-start,lanes.size,requests.get(),reconnects.get(),
-            bytes==allowance,warmBytes,edges.toList(),limited)
-        Transfer(mbps(bytes,end-start),trace,median(probes.filterNotNull().takeIf{it.size>=3}?:emptyList()),stats)
+            bytes==allowance,warmBytes,edges.toList(),limited,steady)
+        Transfer(steady?.rate?:mbps(bytes,end-start),trace,median(probes.filterNotNull().takeIf{it.size>=3}?:emptyList()),stats)
     }
 }

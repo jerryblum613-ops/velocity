@@ -27,7 +27,7 @@ PYTHON
   grep -q 'text="Speed"' "$1.xml"
   grep -q 'text="Start test"' "$1.xml"
 }
-adb install v5.1.2/Velocity-debug.apk
 adb install v5.2.0/Velocity-debug.apk
-check_launch dev.velocity.v52
-adb shell dumpsys package dev.velocity.v51 | grep "versionName=5.1.2"
+adb install v5.3.0/Velocity-debug.apk
+check_launch dev.velocity.v53
+adb shell dumpsys package dev.velocity.v52 | grep "versionName=5.2.0"

@@ -13,7 +13,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for v in v5.1.2 v5.2.0; do
+          for v in v5.2.0 v5.3.0; do
             gh release download "$v" --dir "$v" --pattern 'Velocity-debug.apk*'
             (cd "$v" && sha256sum -c Velocity-debug.apk.sha256)
           done

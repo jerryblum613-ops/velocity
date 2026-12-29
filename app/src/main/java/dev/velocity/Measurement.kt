@@ -14,22 +14,31 @@ fun typicalJitter(log:List<Double?>)=changes(log).takeIf{it.size>=3}?.let(::medi
 data class PhaseStats(
     val probes:List<Double?>, val measuredBytes:Long, val durationNs:Long,
     val workers:Int, val requests:Int, val reconnects:Int, val capped:Boolean,
-    val warmBytes:Long, val edgeCodes:List<String>, val limitAdvertised:Boolean
+    val warmBytes:Long, val edgeCodes:List<String>, val limitAdvertised:Boolean,
+    val steady:RateInterval?=null
 ) {
     val seconds get()=durationNs/1e9
-    val short get()=seconds<2.0 || requests<workers*2
+    val short get()=seconds<2.0 || (steady==null && requests<workers*2)
     val jitter get()=typicalJitter(probes)
 }
 
 data class Profile(val quick:Boolean,val upload:Boolean,val cloud:Boolean) {
     val workers=if(quick)2 else 4
     val cap=if(quick)6_000_000 else if(upload)192_000_000 else 384_000_000
-    val warm=if(quick)32_000 else 64_000
+    val warm=if(quick)32_000 else if(upload)64_000 else 256_000
     val maxChunk=when {
-        quick -> 1_000_000
+        quick -> if(upload)1_000_000 else (cap/workers-warm)
         !cloud -> 4_000_000
         upload -> 10_000_000
-        else -> 25_000_000
+        else -> 50_000_000
+    }
+    fun firstChunk(headersToEndNs:Long,totalNs:Long,httpMs:Double):Int {
+        if(upload)return next(warm,totalNs,httpMs)
+        // A small warm transfer can arrive as a single buffered read.
+        // Bound the resulting estimate, then resize from whole calls.
+        val seconds=headersToEndNs.coerceAtLeast(1_000_000L)/1e9
+        val predicted=(warm*(if(quick).32 else .75)/seconds).toInt()
+        return predicted.coerceIn(32_000,if(quick)maxChunk else 4_000_000)
     }
     val minSeconds=if(quick)3 else 6
     val maxSeconds=if(quick)5 else 10

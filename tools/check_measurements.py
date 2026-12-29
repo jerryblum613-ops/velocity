@@ -1,4 +1,4 @@
-"""Offline audit for exported Velocity 5.2 JSON. Does not print network names."""
+"""Offline audit for exported Velocity 5.3 JSON. Does not print network names."""
 import json
 import math
 from pathlib import Path
@@ -31,6 +31,15 @@ def audit(row):
         size, duration = stats["measuredBytes"], stats["durationNs"]
         check(size > 0 and duration > 0, "invalid numerator or duration")
         rate = size * 8000 / duration
+        steady = stats.get("steady")
+        if steady:
+            start, end = steady["from"], steady["until"]
+            check(phase == "down" and not quick, "unexpected steady interval")
+            check(1_000_000_000 <= start["ns"] <= end["ns"] <= duration, "steady clock")
+            check(0 <= start["bytes"] < end["bytes"] <= size, "steady byte range")
+            span = end["ns"] - start["ns"]
+            check(span >= 2_000_000_000, "insufficient sample")
+            rate = (end["bytes"] - start["bytes"]) * 8000 / span
         check(math.isclose(rate, result["rate"], rel_tol=1e-9), "rate mismatch")
         total = size + stats["warmBytes"]
         cap = (6 if quick else limit) * 1_000_000
@@ -42,6 +51,17 @@ def audit(row):
         print(phase, round(rate, 3), "Mbps", round(duration/1e9, 3), "s",
               "delay", delay, "jitter", jitter, "ms", "cap" if total == cap else "time")
     check(log == row["probeLog"], "phase boundary or probe order")
+    samples = row.get("timings", {}).get("readings", [])
+    if samples:
+        check(len(samples) == len(log), "timing length")
+        adjusted = all(x is None or x.get("processingMs") is not None for x in samples)
+        for sample, value in zip(samples, log):
+            if sample is None:
+                check(value is None, "failed probe")
+                continue
+            cost = sample["processingMs"] if adjusted else 0
+            check(0 <= cost < sample["httpMs"], "server time")
+            check(math.isclose(sample["httpMs"] - cost, value), "probe estimate")
     check(totals == row["bytes"], "byte accounting")
 
 

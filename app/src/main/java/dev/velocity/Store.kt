@@ -72,7 +72,7 @@ class Model(val app:Application):AndroidViewModel(app) {
         live.value=Live(reason.title,problem=reason)
         viewModelScope.launch(Dispatchers.IO){active?.stop()}
     }
-    fun start(server:String,low:Boolean,save:Boolean,gaming:Boolean) {
+    fun start(server:String,low:Boolean,save:Boolean,gaming:Boolean,expectUnmetered:Boolean=false) {
         if(running.value)return
         val ticket=++sequence
         this.gaming.value=gaming
@@ -100,7 +100,8 @@ class Model(val app:Application):AndroidViewModel(app) {
             try {
                 if(net==null)throw java.io.IOException()
                 val link=withContext(Dispatchers.IO){app.link()}
-                val test=Engine(server,low,{app.manager().activeNetwork==net},gaming) { update ->
+                val quick=low || (expectUnmetered && !link.preferFull)
+                val test=Engine(server,quick,{app.manager().activeNetwork==net},gaming) { update ->
                     if(ticket==sequence)live.update { previous ->
                         if(ticket!=sequence) previous else update.copy(slow=previous.slow &&
                             previous.bytes==update.bytes && previous.phase==update.phase && previous.timing.size==update.timing.size)
@@ -109,7 +110,7 @@ class Model(val app:Application):AndroidViewModel(app) {
                 engine=test
                 val r=test.run(link.name,link.kind=="Cellular"){
                     if(link.kind=="Wi-Fi")routerSample(app.manager(),net) else null
-                }.copy(transport=link.kind,gaming=gaming,signal=link.dbm,lowData=low)
+                }.copy(transport=link.kind,gaming=gaming,signal=link.dbm,lowData=quick)
                 ensureActive()
                 if(ticket!=sequence)return@launch
                 result.value=r
