@@ -26,17 +26,17 @@ fun Result.replyRate():Double?=probeLog?.takeIf{it.size>=8}?.let { log->
 }
 fun Result.loadedPeak()=listOfNotNull(down.loaded,up.loaded).maxOrNull()
 
-fun Result.score()=qualityScore(down.rate,up.rate,ping,down.loaded,up.loaded,jitter,replyRate())
+fun Result.score()=qualityScore(down.rate,up.rate,ping,down.loaded,up.loaded,jitter,replyRate(),probeLog?.count{it==null}?:0)
 
 fun stabilityScore(log:List<Double?>):Score {
     val times=log.filterNotNull()
     val variation=typicalJitter(log)
     return qualityScore(null,null,median(times),null,null,variation,
-        if(log.size>=8)100.0*times.size/log.size else null)
+        if(log.size>=8)100.0*times.size/log.size else null,log.count{it==null})
 }
 
 private fun qualityScore(download:Double?,upload:Double?,idle:Double?,busyDown:Double?,busyUp:Double?,
-                         variation:Double?,replies:Double?):Score {
+                         variation:Double?,replies:Double?,misses:Int):Score {
     fun rate(v:Double,full:Int)=100*ln(1+v)/ln(1.0+full)
     fun lower(v:Double,good:Int,bad:Int)=100*(bad-v)/(bad-good)
     val loaded=listOfNotNull(busyDown,busyUp).maxOrNull()
@@ -53,9 +53,11 @@ private fun qualityScore(download:Double?,upload:Double?,idle:Double?,busyDown:D
     val available=factors.filter{it.points!=null}.sumOf{it.weight}
     require(available>0)
     val mean=factors.sumOf{(it.points?:0.0)*it.weight}/available
+    // A single failed HTTP exchange is evidence, but not a reliable outage rate.
+    val repeatedMisses=replies?.takeIf{misses>=2}?:100.0
     val cap=when {
-        (replies?:100.0)<90 || (download?:100.0)<2 || (upload?:20.0)<.5 || ping>=250 || (loaded?:0.0)>=500 ->39
-        (replies?:100.0)<97 || ping>=150 || (loaded?:0.0)>=250 || (download?:100.0)<5 || (upload?:20.0)<2 ->59
+        repeatedMisses<90 || (download?:100.0)<2 || (upload?:20.0)<.5 || ping>=250 || (loaded?:0.0)>=500 ->39
+        repeatedMisses<97 || ping>=150 || (loaded?:0.0)>=250 || (download?:100.0)<5 || (upload?:20.0)<2 ->59
         ping>=90 || (loaded?:0.0)>=150 || ((loaded?:ping)-ping)>=100 ->74
         else -> null
     }
@@ -70,7 +72,7 @@ fun Result.typical(prior:List<Result>,upload:Boolean=false)=prior.filter{it.time
     .takeIf{it.size>=3}?.let{median(it.map {r->if(upload)r.up.rate else r.down.rate})}
 
 fun Result.takeaway(history:List<Result>):Insight {
-    if((replyRate()?:100.0)<97) return Insight("Some requests went unanswered",
+    if((probeLog?.count{it==null}?:0)>=2 && (replyRate()?:100.0)<97) return Insight("Some requests went unanswered",
         "Only ${replyRate()!!.f()}% of HTTP checks returned. Repeat on a different connection to see if it persists.")
     if((penalty()?:0.0)>=50 || ping>100 || jitter>25)return insight(history)
     if((changes(idleLog?:idle).maxOrNull()?:0.0)>max(80.0,4*jitter))
@@ -109,7 +111,7 @@ fun Result.activities():List<ActivityFit> {
         check("Busy",busy,busyLimit,"ms")
         if(delay>0){
             check("Replies",replies,98,"%",true)
-            if((replies?:100.0)<95)grade=0
+            if((replies?:100.0)<95 && (probeLog?.count{it==null}?:0)>=2)grade=0
             if(replies==null || down.loaded==null || up.loaded==null)notes+="Partial timing assessment"
         }
         return ActivityFit(name,icon,listOf("Limited","Borderline","Good fit")[grade],notes.joinToString("  ·  "))

@@ -28,6 +28,14 @@ class AssessmentTest {
         assertEquals("Good fit",misses.activities()[1].rating)
         assertEquals(6,misses.activities().size)
     }
+    @Test fun oneMissDoesNotOverrideScore(){
+        val complete=r.copy(probeLog=List(31){12.0}).score()
+        val one=r.copy(probeLog=List(30){12.0}+listOf(null)).score()
+        assertNull(one.limit)
+        assertTrue(one.value in 90 until complete.value)
+        assertEquals(59,r.copy(probeLog=List(29){12.0}+listOf(null,null)).score().limit)
+        assertNull(stabilityScore(List(8){12.0}+listOf(null)).limit)
+    }
     @Test fun personalMedians(){
         val prior=listOf(50.0,999.0,60.0).mapIndexed {i,d->r.copy(time=r.time-i-1,down=r.down.copy(rate=d))}
         assertEquals(60.0,r.typical(r.comparable(prior+r))!!,0.0)

@@ -13,8 +13,8 @@ android {
         manifestPlaceholders = [velocityName: parallelInstall ? 'Velocity 5.1' : 'Velocity']
         minSdk 31
         targetSdk 35
-        versionCode 9
-        versionName "5.1.0"
+        versionCode 10
+        versionName "5.1.1"
     }
     buildFeatures { compose true }
     compileOptions {

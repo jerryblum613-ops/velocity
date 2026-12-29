@@ -35,6 +35,10 @@ import androidx.compose.ui.text.input.KeyboardType
 
 @Composable fun QualityPanel(r:Result){
     ScoreCard(remember(r){r.score()},r.time)
+    if(r.probeLog?.count{it==null}==1){
+        Note("One HTTP check went unanswered. It counts toward stability, but one miss cannot establish a pattern.")
+        Space(8)
+    }
 }
 @Composable fun ScoreCard(score:Score,identity:Long){
     val hue=when{score.value>=75->mint;score.value>=60->blue;score.value>=40->amber;else->errorInk}
@@ -75,7 +79,7 @@ import androidx.compose.ui.text.input.KeyboardType
             Note("Velocity estimate. Missing checks are excluded and the remaining weights are scaled up. HTTP replies describe this test only.")
             VelocityWidget("Scoring rules"){
                 Note("Speed scores use log(1 + Mbps) relative to 100 down or 20 up. Delay scores fall linearly from full to zero over 20–200 ms idle, 40–300 ms busy and 5–60 ms jitter. Replies scale from 80% to 100% with at least eight checks.")
-                Note("Caps of 74 / 59 / 39 apply at idle 90 / 150 / 250 ms, busy 150 / 250 / 500 ms respectively. Jitter alone never caps the score. An increase of 100 ms caps at 74. Below 97% / 90% replies, 5 / 2 Mbps down or 2 / 0.5 Mbps up caps at 59 / 39. Lowest cap wins.")
+                Note("Caps of 74 / 59 / 39 apply at idle 90 / 150 / 250 ms, busy 150 / 250 / 500 ms respectively. Jitter alone never caps the score. An increase of 100 ms caps at 74. Below 97% / 90% replies with at least two misses, 5 / 2 Mbps down or 2 / 0.5 Mbps up caps at 59 / 39. Lowest cap wins.")
                 Note("Excellent ≥90 · Very good ≥75 · Good ≥60 · Fair ≥40 · Poor below 40.")
             }
         }

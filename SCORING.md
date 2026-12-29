@@ -18,7 +18,7 @@ Each row scores from zero to 100. Clamp each component before combining it.
 
 Times, jitter and response rates interpolate linearly. Jitter is the median absolute change between adjacent successful idle replies. Failed probes break adjacency. Idle jitter contributes ten points and cannot cap the entire score. Loaded jitter is reported separately. See the [measurement audit](MEASUREMENT.md). The response rate counts successes among recorded idle and loaded checks, excluding warm-up and cancelled in-flight checks. HTTP failures can include server errors. They do not establish packet loss.
 
-Divide the weighted sum by the sum of available weights. Round to the nearest integer. Missing values are excluded and the result is marked partial. Apply the lowest applicable ceiling below. The worse available loaded median sets the busy time.
+Divide the weighted sum by the sum of available weights. Round to the nearest integer. Missing values are excluded and the result is marked partial. Apply the lowest applicable ceiling below. The worse available loaded median sets the busy time. Reply-rate ceilings require at least two missed checks. A single miss still affects the weighted response score.
 
 | Maximum | Idle at least | Busy at least | Replies below | Download below | Upload below |
 |---|---:|---:|---:|---:|---:|
@@ -30,7 +30,7 @@ The breakdown shows three separate weighted means before overall caps. Throughpu
 
 An increase of 100 ms or more under load also caps the score at 74. Excellent starts at 90, Very good at 75, Good at 60 and Fair at 40. Below 40 is Poor. The limits are product choices designed to expose a weak link even on a fast line. They are not an industry standard. Signal strength is reported separately. Completed Stability sessions show a partial timing score using the median successful probe time, jitter between adjacent successful probes and the reply rate. A room survey reports only signal strength.
 
-Activity checks use the targets shown in each expanded row. A reading below 65% of a minimum, or with the target less than 65% of an observed delay, is Limited. Missing a target by less is Borderline. Less than 95% replies is Limited for interactive activities. A Good fit meets the available targets. This is an estimate, especially when a timing measurement is missing.
+Activity checks use the targets shown in each expanded row. A reading below 65% of a minimum, or with the target less than 65% of an observed delay, is Limited. Missing a target by less is Borderline. Less than 95% replies with two or more misses is Limited for interactive activities. A Good fit meets the available targets. This is an estimate, especially when a timing measurement is missing.
 
 ## Comparisons
 

@@ -55,7 +55,7 @@ class Engine(private val server:String, private val low:Boolean, private val con
     // Same dispatcher for cancellation, independent pools so a worker cannot take the probe socket.
     private fun lane()=base.newBuilder().connectionPool(ConnectionPool(1,30,TimeUnit.SECONDS)).build()
     private val timer=lane().newBuilder().callTimeout(3,TimeUnit.SECONDS).build()
-    private val lanes=List(if(low)2 else 4){lane()}
+    private val lanes=List(Profile(low,false,server==EDGE).workers){lane()}
     private val total=AtomicLong()
     private val log=java.util.concurrent.CopyOnWriteArrayList<Double?>()
     @Volatile private var stopped=false
