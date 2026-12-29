@@ -10,9 +10,10 @@ def adb(*args):
 def sh(*args):
     return adb('shell',*args).decode()
 def snap(name):
-    time.sleep(.55)
+    time.sleep(.8)
     (out/(name+'.png')).write_bytes(adb('exec-out','screencap','-p'))
 def tap(title):
+    print('Selecting',title,flush=True)
     time.sleep(.35)
     for _ in range(3):
         sh('uiautomator dump /sdcard/screen.xml')
@@ -35,7 +36,7 @@ print((out/'startup.txt').read_text())
 time.sleep(2)
 snap('idle')
 sh('dumpsys gfxinfo dev.velocity reset')
-rec=Popen(['adb','shell','screenrecord','--size','540x1080','--time-limit','25','/sdcard/review.mp4'])
+rec=Popen(['adb','shell','screenrecord','--size','432x960','--time-limit','25','/sdcard/review.mp4'])
 try:
     for name in ['Gaming','Stability','Wi-Fi','Network','History','Settings','Light']:
         tap(name)
@@ -57,7 +58,7 @@ try:
     (out/'navigation.txt').write_text(sh('dumpsys gfxinfo dev.velocity framestats'))
     print('Navigation', (out/'navigation.txt').read_text()[:530])
     sh('dumpsys gfxinfo dev.velocity reset')
-    movie=Popen(['adb','shell','screenrecord','--size','540x1080','--time-limit','18','/sdcard/test.mp4'])
+    movie=Popen(['adb','shell','screenrecord','--size','432x960','--time-limit','18','/sdcard/test.mp4'])
     tap('Start test')
     snap('testing')
     time.sleep(1)
