@@ -59,19 +59,6 @@ object Motion {
     return off
 }
 
-@Composable fun themeTransition(target:ColorScheme,off:Boolean):ColorScheme {
-    @Composable fun shade(value:Color):Color {
-        val shade by animateColorAsState(value,if(off)snap() else tween(Motion.change),label="appearance")
-        return shade
-    }
-    val bg=shade(target.background)
-    val label=shade(target.onSurface)
-    val tile=shade(target.surfaceContainer)
-    return target.copy(background=bg,surface=bg,onSurface=label,onBackground=label,
-        surfaceContainer=tile,surfaceContainerLow=tile,surfaceContainerHigh=tile,
-        primary=shade(target.primary),onSurfaceVariant=shade(target.onSurfaceVariant))
-}
-
 @Composable fun Modifier.press(source:MutableInteractionSource):Modifier {
     val down by source.collectIsPressedAsState()
     val scale=easing(if(down).95f else 1f,"touch")

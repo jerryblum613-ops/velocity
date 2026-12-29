@@ -67,8 +67,8 @@ class MainActivity:ComponentActivity() {
     }
     val dark=theme=="Dark" || (theme=="Dynamic" && isSystemInDarkTheme())
     val off=systemReduced() || reduced
-    val colors=themeTransition(palette(theme),off)
-    SideEffect {
+    val colors=palette(theme)
+    LaunchedEffect(context,dark) {
         val window=(context as? android.app.Activity)?.window
         if(window!=null) androidx.core.view.WindowCompat.getInsetsController(window,window.decorView).apply {
             isAppearanceLightStatusBars=!dark
@@ -115,12 +115,15 @@ class MainActivity:ComponentActivity() {
     MaterialTheme(colorScheme=colors) {
         CompositionLocalProvider(LocalUnits provides unit,LocalMotionOff provides off,LocalNight provides dark) {
             Scaffold(snackbarHost={SnackbarHost(snackbar)},bottomBar={ Dock(tab){if(tab==it)top(it);tab=it} }) { insets ->
-                val enter=remember(tab,off){Animatable(if(off)1f else .65f)}
+                val previous=remember {mutableIntStateOf(tab)}
+                val direction=remember(tab){(tab-previous.intValue).coerceIn(-1,1)}
+                SideEffect {previous.intValue=tab}
+                val enter=remember(tab,theme,off){Animatable(if(off)1f else .8f)}
                 LaunchedEffect(enter){enter.animateTo(1f,tween(170))}
                 Column(Modifier.padding(insets).fillMaxSize().wrapContentWidth().widthIn(max=850.dp)
                     .fillMaxWidth().verticalScroll(scrolls[tab]).padding(horizontal=20.dp).padding(bottom=24.dp)) {
                     Masthead(tab,link)
-                    Column(Modifier.graphicsLayer { alpha=enter.value;translationY=(1-enter.value)*10.dp.toPx() }) {
+                    Column(Modifier.graphicsLayer { alpha=enter.value;translationX=direction*(1-enter.value)*48.dp.toPx();compositingStrategy=androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha }) {
                     when(tab) {
                         0->{
                             ModeBar(mode,running) {

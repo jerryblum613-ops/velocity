@@ -235,10 +235,11 @@ val tabs=listOf("Test","Network","History","Settings")
 @Composable fun Everyday(mode:String,link:Link,live:Live,result:Result?,running:Boolean,low:Boolean,
                          reduced:Boolean,model:Model,server:String,save:Boolean,onStart:()->Unit={}) {
     val gaming=mode=="Gaming"
+    val wasGaming by model.gaming.collectAsStateWithLifecycle()
     val r=result?.takeIf {it.gaming==gaming}
     val state=when {
         !running && r==null && link.kind=="Offline" -> Live("Offline",problem=Problem.OFFLINE)
-        !running && r==null && (live.phase=="Complete" || live.problem==Problem.OFFLINE || model.gaming.value!=gaming) -> Live()
+        !running && r==null && (live.phase=="Complete" || live.problem==Problem.OFFLINE || wasGaming!=gaming) -> Live()
         else -> live
     }
     val selected=if(server==EDGE)"Cloudflare" else server.removePrefix("https://")

@@ -125,13 +125,14 @@ import androidx.compose.ui.window.Popup
     val reveal=remember { Animatable(if(off)1f else 0f) }
     val marker=easing(max(0,selected).toFloat(),"sample")
     LaunchedEffect(off,data.isEmpty()) { if(off)reveal.snapTo(1f) else if(data.isNotEmpty())reveal.animateTo(1f,tween(420)) }
+    val dots=remember {List(205){Offset((it%41)/40f,(it/41)/4f)}}
     Canvas(input.fillMaxWidth().height(height.dp).padding(vertical=9.dp,horizontal=5.dp).semantics {
         val valid=data.filterIndexed { i,_ -> i !in gaps }
         contentDescription=label+if(valid.isEmpty()) ", no valid samples" else ", range ${valid.min().f()} to ${valid.max().f()}"
     }) {
         val w=size.width
         val h=size.height
-        repeat(5) { i->repeat(41) { j->drawCircle(guide.copy(.30f),.82.dp.toPx(),Offset(w*j/40,h*i/4)) } }
+        drawPoints(dots.map {Offset(it.x*w,it.y*h)},PointMode.Points,guide.copy(.30f),1.64.dp.toPx(),StrokeCap.Round)
         if(data.isEmpty())return@Canvas
         val maxVal=max(data.max(),second.maxOrNull()?:data.max())
         val minVal=min(data.min(),second.minOrNull()?:data.min())
@@ -190,7 +191,8 @@ private val angles=Array(137) {
     BoxWithConstraints(Modifier.fillMaxWidth().wrapContentWidth().widthIn(max=444.dp).fillMaxWidth().aspectRatio(1.14f),
         contentAlignment=Alignment.Center) {
         val width=maxWidth.value
-        Canvas(Modifier.fillMaxSize()) {
+        @Composable fun Rim(dynamic:Boolean) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
             val w=size.width
             val c=Offset(w*.5f,w*.495f)
             val start=137f
@@ -199,11 +201,11 @@ private val angles=Array(137) {
                 val angle=(start+t*266f)*PI/180
                 return c+Offset(cos(angle).toFloat(),sin(angle).toFloat())*w*r
             }
-            val f=sweep.value
+            val f=if(dynamic)sweep.value else 0f
             val active=if(up)base else accent
             val rim=if(night)Color(0xff36373b) else Color(0xffd0ccc7)
             // Stippled inner field with a clear center for the readout.
-            for(y in -15..15) for(x in -16..16) {
+            if(!dynamic)for(y in -15..15) for(x in -16..16) {
                 val r2=x*x+y*y
                 if(r2 in 155..243 && abs(y)>5) {
                     drawCircle(base.copy(if(night).16f else .18f),w*.0021f,c+Offset(x*w*.021f,y*w*.021f))
@@ -212,7 +214,7 @@ private val angles=Array(137) {
             val radius=w*.432f
             val bounds=Size(radius*2,radius*2)
             val corner=c-Offset(radius,radius)
-            repeat(68) { i->
+            repeat(if(dynamic)ceil(f*68).toInt().coerceIn(0,68) else 68) { i->
                 val t=i/68f
                 val lit=t<f
                 val strength=if(i%4==0).96f else .76f
@@ -223,11 +225,12 @@ private val angles=Array(137) {
                 val r=w*.386f
                 drawArc(active,start,266*f,false,c-Offset(r,r),Size(2*r,2*r),style=Stroke(w*.006f))
             }
-            repeat(137) { i->
+            repeat(if(dynamic)(f*136+1).toInt().coerceIn(0,137) else 137) { i->
                 val t=i/136f
                 drawLine(if(t<=f)active else guide.copy(if(i%8==0) .9f else .52f),
                     c+ticks[i]*(w*.477f),c+ticks[i]*(w*if(i%8==0).497f else .485f),if(i%8==0)w*.004f else w*.002f)
             }
+            if(!dynamic){
             paint.textSize=w*.032f
             paint.color=guide.toArgb()
             (if(unit=="Mbps")listOf(0,1,10,50,250,1000,2500) else listOf(0,10,50,250,1000,2500)).forEach { speed->
@@ -240,10 +243,15 @@ private val angles=Array(137) {
                 }
                 drawContext.canvas.nativeCanvas.drawText(label,p.x,p.y+paint.textSize*.33f,paint)
             }
+            } else {
             drawLine(back,pos(f,.393f),pos(f,.493f),w*.017f)
             drawLine(active,pos(f,.387f),pos(f,.494f),w*.010f)
             drawCircle(active,w*.009f,pos(f,.38f))
+            }
         }
+        }
+        Rim(false)
+        Rim(true)
         Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.padding(top=(width*.077f).dp)) {
             if(ready) {
                 Mark(4,accent,38)
@@ -257,10 +265,7 @@ private val angles=Array(137) {
                         Tech(it.uppercase(),accent)
                     }
                 }
-                val number=if(rate!=null)animated.value.toDouble().speed(unit) else if(up || live.phase=="Downloading")"···" else live.ping?.f()?:"···"
-                val font=min(98f,width*min(.253f,1.01f/number.length))
-                Text(number,fontFamily=Display,fontSize=font.sp,lineHeight=(font*1.19f).sp,
-                    letterSpacing=(-font*.045f).sp,maxLines=1)
+                DialDigits(rate,animated,unit,up,live,width)
                 Tech(if(rate!=null || up || live.phase=="Downloading")unit else if(live.phase=="Connecting")"SERVER" else "ms",base,15)
             }
         }
@@ -289,3 +294,11 @@ private val angles=Array(137) {
     }
 }
 
+
+@Composable private fun DialDigits(rate:Double?,animated:State<Float>,unit:String,up:Boolean,live:Live,width:Float) {
+    val number=if(rate!=null)animated.value.toDouble().speed(unit)
+        else if(up || live.phase=="Downloading")"···" else live.ping?.f()?:"···"
+    val font=min(98f,width*min(.253f,1.01f/number.length))
+    Text(number,fontFamily=Display,fontSize=font.sp,lineHeight=(font*1.19f).sp,
+        letterSpacing=(-font*.045f).sp,maxLines=1)
+}
