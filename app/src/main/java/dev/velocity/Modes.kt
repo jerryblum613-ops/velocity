@@ -154,7 +154,7 @@ val tabs=listOf("Test","Network","History","Settings")
     val rating=when {
         running -> state.phase
         state.problem!=null -> state.phase
-        r==null -> "How fast can you react?"
+        r==null -> "Checking your connection"
         r.jitter>15 -> "Uneven response"
         r.ping>60 -> "Delay likely"
         (r.penalty()?:0.0)>50 -> "Delay under load"
@@ -162,8 +162,15 @@ val tabs=listOf("Test","Network","History","Settings")
     }
     Space(18)
     MeasureTitle(5,"Response time",violet)
+    val ready=r==null && !running && state.problem==null
+    if(ready) {
+        Space(12)
+        Text("Ready to play?",fontFamily=Display,fontSize=40.sp,letterSpacing=(-1.8).sp)
+        Note("Check for lag while others stream or share files.")
+    } else {
     AnimatedMetric(ping,"ms",{it.f()},82)
     Row(verticalAlignment=Alignment.CenterVertically) {Text(rating,fontFamily=Display,fontSize=18.sp)}
+    }
     Space(14)
     Column(Modifier.layer(violet).padding(horizontal=17.dp,vertical=15.dp)) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
@@ -171,7 +178,10 @@ val tabs=listOf("Test","Network","History","Settings")
         }
         if(trace.isEmpty()) Silk(violet,blue,130) else Graph(trace,"Round trips in ms",violet,height=if(r==null)135 else 90)
         Rule()
-        Row(Modifier.fillMaxWidth().padding(top=12.dp),verticalAlignment=Alignment.CenterVertically) {
+        if(ready) {
+            Space(10)
+            Note("Low latency means faster responses. Low jitter keeps them consistent.")
+        } else Row(Modifier.fillMaxWidth().padding(top=12.dp),verticalAlignment=Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {Tech("JITTER");Text(jitter?.ms()?:"—",fontFamily=Display,fontSize=23.sp)}
             val color=violet
             val dim=muted.copy(.32f)
@@ -188,7 +198,7 @@ val tabs=listOf("Test","Network","History","Settings")
     }
     if(r!=null || running) PairStats("Loaded down",r?.down?.loaded?.ms()?: "—","Loaded up",r?.up?.loaded?.ms()?: "—")
     else {PairStats("Idle target","≤ 60 ms","Jitter target","≤ 15 ms")}
-    if(r==null && !running && state.problem==null)Note("See how your connection handles a busy game. Lower is better.")
+
 
 }
 @Composable fun IdleScope(label:String="Waiting for probes") {

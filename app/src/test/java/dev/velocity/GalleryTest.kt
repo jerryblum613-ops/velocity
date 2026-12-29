@@ -61,6 +61,8 @@ class GalleryTest {
         fun tap(label:String) {ui.onNodeWithText(label).performClick();ui.waitForIdle()}
         for(theme in listOf("Dark","Light")) {
             tap("Settings");tap(theme)
+            ui.onAllNodesWithText("Settings").onFirst().performScrollTo()
+            ui.waitForIdle()
             snap("$theme-settings")
             tap("Test");tap("Speed")
             snap("$theme-speed")

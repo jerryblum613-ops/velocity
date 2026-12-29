@@ -90,7 +90,7 @@ import kotlin.math.ceil
         if(!reduced) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
     }
     val failed=readings.count {it==null}
-    StabilityScope(readings,total,elapsed)
+    StabilityScope(readings,total,elapsed,ready=!active && readings.isEmpty())
     if(failed>0) Note("Check for interruptions or an unavailable server. Failed HTTP probes do not measure packet loss.")
     if(status.isNotEmpty()) Note(status)
     if(!active) Chips(listOf("60 probes","180 probes","300 probes"),"$total probes") {

@@ -166,8 +166,13 @@ fun csv(rows:List<Result>)=buildString {
                 Graph(r.down.samples,"Download Mbps",height=62)
                 Tech("UP / "+unit,blue)
                 Text(r.up.rate.speed(unit),fontFamily=Display,fontSize=23.sp)
+                Graph(r.up.samples,"Upload Mbps",blue,height=62)
                 Space(8)
-                Note("Idle "+r.ping.ms())
+                Rule()
+                Space(10)
+                Tech("LATENCY",violet)
+                Text(r.ping.ms(),fontFamily=Display,fontSize=23.sp)
+                Graph(r.idle,"Latency in ms",violet,height=62)
                 Note("Jitter "+r.jitter.ms())
             }
         }

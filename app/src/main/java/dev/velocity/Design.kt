@@ -174,10 +174,16 @@ val amber @Composable get()=if(LocalNight.current)Color(0xffffbd62) else Color(0
             Column(Modifier.weight(1f).layer(hue,21).padding(horizontal=14.dp,vertical=12.dp)) {
                 MeasureTitle(8+i,if(i==0)"Download" else "Upload",hue)
                 Space(4)
+                if(v==null && d==null && u==null) {
+                    Space(5)
+                    Note(if(i==0)"Video & browsing" else "Calls & sharing")
+                    Space(6)
+                } else {
                 val number=v.speed(unit)
                 Row(verticalAlignment=Alignment.Bottom) {
                     Text(number,fontFamily=Display,fontSize=if(number.length>5)25.sp else 33.sp,letterSpacing=(-1.4).sp)
                     Text(" $unit",Modifier.padding(bottom=5.dp),fontSize=12.sp,color=muted)
+                }
                 }
                 if(traces!=null)Graph(if(i==0)traces.first else traces.second,"Speed in Mbps",hue,height=62)
             }

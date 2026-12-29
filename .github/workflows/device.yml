@@ -27,6 +27,7 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
+          ram-size: 3072M
           disable-animations: false
           script: python3 .github/device.py
       - uses: actions/upload-artifact@v4

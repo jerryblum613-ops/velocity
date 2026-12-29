@@ -176,7 +176,30 @@ import kotlin.math.*
     }
     Space(12)
 }
-@Composable fun StabilityScope(readings:List<Double?>,total:Int,elapsed:Long) {
+@Composable fun StabilityScope(readings:List<Double?>,total:Int,elapsed:Long,ready:Boolean=false) {
+    if(ready){
+        Column(Modifier.fillMaxWidth().layer(mint,28).padding(20.dp)){
+            MeasureTitle(6,"Connection check",mint)
+            Space(12)
+            Text("Does it hold up?",fontFamily=Display,fontSize=36.sp,letterSpacing=(-1.6).sp)
+            Note("Watch for dropped connections and sudden delays.")
+            Silk(mint,blue,132)
+            Rule()
+            Space(14)
+            Row(verticalAlignment=Alignment.CenterVertically){
+                Column(Modifier.weight(1f)){
+                    Tech("ESTIMATED TIME")
+                    Text("${total/60} min",fontFamily=Display,fontSize=34.sp)
+                }
+                Column(Modifier.weight(1f)){
+                    Tech("CHECKS")
+                    Text(total.toString(),fontFamily=Display,fontSize=34.sp)
+                }
+            }
+        }
+        Space(24)
+        return
+    }
     val valid=readings.filterNotNull()
     val peak=(valid.maxOrNull()?:1.0).coerceAtLeast(1.0)
     val failed=readings.size-valid.size
@@ -186,7 +209,7 @@ import kotlin.math.*
     val err=amber
     Column(Modifier.fillMaxWidth().layer(if(failed==0)mint else amber,28).padding(18.dp)){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)){ MeasureTitle(6,"Reliability",if(failed==0)mint else amber);BigValue(pct,"%",65) }
+        Column(Modifier.weight(1f)){ MeasureTitle(6,"Reliability",if(failed==0)mint else amber);BigValue(pct,"%",if(pct.length>4)50 else 60) }
         Column(horizontalAlignment=Alignment.End) {
             Tech("ELAPSED")
             Text("%02d:%02d".format(elapsed/60,elapsed%60),fontFamily=mono,fontSize=25.sp)
