@@ -71,3 +71,7 @@ Local insight comparisons use previous Speed results with the same visible netwo
 Tap or drag across a trace to inspect a reading. In History, Show average restores the summary. Response history covers completed tests only. Stability marks HTTP delays of 150 ms and up with dots and missed replies with dashes. These are endpoint observations, not a packet loss estimate. The route diagram shows directional activity from Velocity transfers only, with no per-hop timing inference.
 
 Add Speed, Downloads, Wi-Fi signal, Quick test or Reliability from the Android widget picker. Quick test opens Speed and waits for confirmation before consuming data. Speed and Downloads reflect saved runs, with up to 24 in the trend. Wi-Fi refreshes from foreground observations up to once per 30 seconds. Reliability reports the entire last completed session and shows its final 60 checks. Snapshots use local dates and times, require no background tests and are removed with Clear saved results.
+
+### Installing beside an older debug build
+
+Android requires the same signing certificate for in-place updates. The 4.0.0 and 4.1.0 release certificates differ. For a separate installation, build with `./gradlew -PparallelInstall=true assembleDebug`. This uses a separate package and sharing authority, keeps the original installation intact, and starts with its own empty history. The published APK check exercises the two installations on a disposable emulator.

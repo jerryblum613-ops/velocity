@@ -52,7 +52,7 @@ suspend fun share(c:Context,r:Result) {
     label("Idle ${r.ping.ms()}    ·    Jitter ${r.jitter.ms()}    ·    ${java.text.DateFormat.getDateInstance().format(Date(r.time))}",70,645,32)
     val file=File(File(c.cacheDir,"cards").apply { mkdirs() },"velocity.png")
     file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
-    FileProvider.getUriForFile(c,"dev.velocity.share",file)
+    FileProvider.getUriForFile(c,c.packageName+".share",file)
     }
     c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("image/png")
         .putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),"Share result"))

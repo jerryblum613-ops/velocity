@@ -8,7 +8,9 @@ android {
     namespace 'dev.velocity'
     compileSdk 35
     defaultConfig {
-        applicationId 'dev.velocity'
+        def parallelInstall = providers.gradleProperty('parallelInstall').orNull == 'true'
+        applicationId parallelInstall ? 'dev.velocity.parallel' : 'dev.velocity'
+        manifestPlaceholders = [velocityName: parallelInstall ? 'Velocity 4.1' : 'Velocity']
         minSdk 31
         targetSdk 35
         versionCode 7

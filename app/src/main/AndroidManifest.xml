@@ -8,7 +8,7 @@
     <uses-feature android:name="android.hardware.telephony" android:required="false"/>
     <uses-feature android:name="android.hardware.wifi" android:required="false"/>
     <application android:allowBackup="false" android:usesCleartextTraffic="false"
-        android:label="Velocity" android:icon="@drawable/logo" android:theme="@style/VelocityTheme">
+        android:label="${velocityName}" android:icon="@drawable/logo" android:theme="@style/VelocityTheme">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -39,7 +39,7 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget"/>
         </receiver>
-        <provider android:name="androidx.core.content.FileProvider" android:authorities="dev.velocity.share"
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.share"
             android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/paths"/>
         </provider>
