@@ -185,9 +185,9 @@ fun String.validNumber()=trim().replace(',','.').toDoubleOrNull()?.takeIf{it.isF
     Chips(listOf("Download","Upload"),metric){metric=it}
     val items=buildList {
         add(Comparison("This test",v,r.date()+" · "+r.network))
+        if(plan!=null)add(Comparison("Your plan",plan,"Advertised $direction speed. Change it under Internet plan."))
         if(national!=null && ref!=null)add(Comparison(ref.name+" · "+category,national,
             "$source. National median of Ookla download tests. Methods and dates differ from this test."))
-        if(plan!=null)add(Comparison("Your plan",plan,"Advertised $direction speed. Change it under Internet plan."))
         if(usual!=null)add(Comparison("30-day median",usual,"Middle value of $count earlier tests. Half the results are at or below this speed."))
         prior.firstOrNull()?.let{add(Comparison("Previous",speed(it),it.date()+" · "+it.network))}
         prior.maxByOrNull{speed(it)}?.let{add(Comparison("Prior best",speed(it),it.date()+" · Best earlier matching test."))}
@@ -261,9 +261,9 @@ fun String.validNumber()=trim().replace(',','.').toDoubleOrNull()?.takeIf{it.isF
     Note("Theoretical time at ${r.down.rate.f()} Mbps using decimal GB. Server limits, overhead and shared use can make it longer.")
 }
 @Composable fun Intelligence(r:Result,history:List<Result>,saved:Boolean){
-    if(saved)LabelEditor(r)
     Benchmarks(r,history)
     Practical(r)
+    if(saved)LabelEditor(r)
     VelocityWidget("How long to download?"){DownloadTime(r)}
 }
 

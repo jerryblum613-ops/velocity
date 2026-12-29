@@ -85,7 +85,7 @@ try:
     doc=ET.fromstring(adb('exec-out','cat','/sdcard/screen.xml'))
     print('Test outcome', [i.get('text') for i in doc.iter('node') if i.get('text')])
     encode('testVideo')
-    if 'Test complete' in [i.get('text') for i in doc.iter('node')]:
+    if 'Connection quality' in [i.get('text') for i in doc.iter('node')]:
         tap('Connection quality')
         snap('score')
         tap('Connection quality')
