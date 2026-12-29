@@ -69,7 +69,7 @@ class GalleryTest {
             val b=Bitmap.createBitmap(width,330,Bitmap.Config.ARGB_8888)
             view.draw(Canvas(b))
             val file=File("build/renders/widget-$kind.png")
-            file.parentFile.mkdirs()
+            requireNotNull(file.parentFile).mkdirs()
             file.outputStream().use { b.compress(Bitmap.CompressFormat.PNG,100,it) }
             Assert.assertTrue(file.length()>1000)
         }
