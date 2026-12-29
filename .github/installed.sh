@@ -9,9 +9,20 @@ check_launch() {
   sleep 5
   adb logcat -b crash -d
   adb shell pidof "$1"
+  for pass in 1 2 3; do
+    adb shell uiautomator dump /sdcard/window.xml
+    adb exec-out cat /sdcard/window.xml > "$1.xml"
+    if ! grep -q "Pixel Launcher isn't responding" "$1.xml"; then break; fi
+    # Dismiss only a launcher ANR on the disposable emulator. Leave app ANRs visible.
+    python3 - "$1.xml" <<'PYTHON'
+import re, subprocess, sys, xml.etree.ElementTree as ET
+wait=ET.parse(sys.argv[1]).find(".//node[@text='Wait']")
+x,y,r,b=map(int,re.findall(r'\d+',wait.get('bounds')))
+subprocess.run(['adb','shell','input','tap',str((x+r)//2),str((y+b)//2)],check=True)
+PYTHON
+    sleep 2
+  done
   adb exec-out screencap -p > "$1.png"
-  adb shell uiautomator dump /sdcard/window.xml
-  adb exec-out cat /sdcard/window.xml > "$1.xml"
   grep -oE 'text="[^"]+"' "$1.xml" | head -35
   grep -q 'text="Speed"' "$1.xml"
   grep -q 'text="Start test"' "$1.xml"
