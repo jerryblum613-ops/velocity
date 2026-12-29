@@ -121,7 +121,7 @@ val tabs=listOf("Test","Network","History","Settings")
     val color=if(active || !enabled)ink else Color.Black
     Row(Modifier.press(source).fillMaxWidth().heightIn(min=68.dp)
         .clip(RoundedCornerShape(23.dp))
-        .background(Brush.horizontalGradient(listOf(fill,if(active || !enabled)panel else Color(0xffff9560))))
+        .background(fill)
         .clickable(source,null,enabled=enabled,role=Role.Button) {tap();action()}
         .padding(start=24.dp,end=12.dp,top=10.dp,bottom=10.dp),verticalAlignment=Alignment.CenterVertically) {
         Crossfade(text,Modifier.weight(1f),animationSpec=if(off)snap() else tween(VelocityMotion.touch),label="action label"){
@@ -183,7 +183,7 @@ val tabs=listOf("Test","Network","History","Settings")
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
             Text(if(log!=null || running && state.rate!=null)"Round trips" else "Latency",fontFamily=Display,fontSize=18.sp);Tech(if(trace.isEmpty())"ms" else if(trace.lastIndex in missing)"Missed" else trace.last().ms(),violet)
         }
-        if(trace.isEmpty()) Silk(violet,blue,130) else VelocityInteractiveChart(trace,"Round trips in ms",violet,height=if(r==null)135 else 90,gaps=missing)
+        if(trace.isEmpty()) IdleScope("Waiting for the first reply") else VelocityInteractiveChart(trace,"Round trips in ms",violet,height=if(r==null)135 else 90,gaps=missing)
         if(missing.isNotEmpty())Note("Missed HTTP replies · "+missing.size)
         Rule()
         if(ready) {
@@ -233,29 +233,8 @@ val tabs=listOf("Test","Network","History","Settings")
     },label="instrument resolution") { done->
         if(done==null) VelocityInstrument(state,reduced)
         else Column {
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                Box(Modifier.size(27.dp).background(mint.copy(.16f),CircleShape),contentAlignment=Alignment.Center){VelocityIcon(14,mint,19)}
-                Text("Test complete",fontFamily=Display,fontSize=20.sp,letterSpacing=(-.6).sp)
-                Spacer(Modifier.weight(1f))
-                Text(done.transport,color=muted,fontSize=15.sp)
-            }
-            Space(12)
-            Column(Modifier.fillMaxWidth().layer(tint,28).padding(horizontal=18.dp,vertical=15.dp)){
-                MeasureTitle(8,"Download",tint)
-                val settle=remember {Animatable(if(reduced)1f else .76f)}
-                LaunchedEffect(settle){settle.animateTo(1f,spring(.92f,280f))}
-                Box(Modifier.graphicsLayer{alpha=settle.value;translationY=(1-settle.value)*40.dp.toPx()}) {
-                    BigValue(done.down.rate.speed(unit),unit,74)
-                }
-                VelocityInteractiveChart(done.down.samples,"Download Mbps",height=100)
-            }
-            Space(10)
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                VelocityWidget(Modifier.weight(1f),9,"Upload",blue,done.up.rate.speed(unit)+" "+unit,
-                    done.up.samples,"Upload Mbps","Peak "+done.up.samples.maxOrNull().speed(unit)+" "+unit)
-                VelocityWidget(Modifier.weight(1f),21,"Latency",violet,done.ping.ms(),
-                    done.idle,"Idle latency in ms","Jitter "+done.jitter.ms())
-            }
+            Tech("TEST COMPLETE   /   "+done.transport.uppercase(),mint)
+            Readings(done.down.rate,done.up.rate,done.down.samples to done.up.samples)
             Space(10)
         }
     }
@@ -282,7 +261,7 @@ val tabs=listOf("Test","Network","History","Settings")
     }
     val controls:@Composable ()->Unit={
         Column {
-            if(!gaming && r==null) Readings(state.down?:state.rate,state.rate.takeIf {state.phase=="Uploading"},flow=state.flowDirection())
+            if(!gaming && r==null && running) Readings(state.down?:state.rate,state.rate.takeIf {state.phase=="Uploading"},flow=state.flowDirection())
             if(running) {
                 LinearProgressIndicator({state.progress},Modifier.fillMaxWidth().padding(vertical=8.dp),trackColor=panel)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
@@ -290,7 +269,10 @@ val tabs=listOf("Test","Network","History","Settings")
                 }
                 if(state.slow)Note("Still waiting for the server. You can stop at any time.")
             } else if(r==null)state.problem?.let {IssueLine(it)}
-            else InsightBlock(r,model.results.collectAsStateWithLifecycle().value)
+            else {
+                QualityPanel(r)
+                InsightBlock(r,model.results.collectAsStateWithLifecycle().value)
+            }
             Space(if(r==null && !running && !gaming)3 else 12)
             if(state.problem!=Problem.OFFLINE)Action(if(running)"Stop test" else if(r!=null)"Test again" else if(state.problem!=null)"Try again" else if(gaming)"Test gaming" else "Start test",running) {
                 if(running) model.cancel() else {model.start(server,low,save,gaming);onStart()}
@@ -321,6 +303,7 @@ val tabs=listOf("Test","Network","History","Settings")
     }
     if(r!=null) {
         if(gaming){Space(12);Note("Gaming target ≤60 ms idle and ≤15 ms jitter. HTTP cannot measure packet loss.")}
+        Intelligence(r,model.results.collectAsStateWithLifecycle().value,save)
         Details(r,showTiming=!gaming)
     }
 }

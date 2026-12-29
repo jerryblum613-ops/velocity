@@ -47,6 +47,7 @@ fun csv(rows:List<Result>)=buildString {
     }
     val unit=LocalUnits.current
     val context=LocalContext.current
+    val labels=context.getSharedPreferences("rooms",0)
     var network by rememberSaveable { mutableStateOf("All networks") }
     var type by rememberSaveable { mutableStateOf("All") }
     var range by rememberSaveable { mutableStateOf("All time") }
@@ -60,7 +61,9 @@ fun csv(rows:List<Result>)=buildString {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal=20.dp)) {
                 Note(r.date()+" • "+r.network)
                 Readings(r.down.rate,r.up.rate,r.down.samples to r.up.samples)
+                QualityPanel(r)
                 InsightBlock(r,history)
+                Intelligence(r,history,true)
                 Details(r)
             }
         }
@@ -87,8 +90,8 @@ fun csv(rows:List<Result>)=buildString {
     val hue=if(timing)violet else if(metric=="Upload")blue else tint
     Space(13)
     Column(Modifier.fillMaxWidth().layer(hue,28).padding(horizontal=17.dp,vertical=15.dp)){
-    MeasureTitle(if(timing)21 else if(metric=="Upload")9 else 8,(if(inspected)"Selected " else "Average ")+metric.lowercase(),hue)
-    VelocityAnimatedNumber(if(inspected)values[index] else values.average(),if(timing)"ms" else unit,{if(timing)it.f() else it.speed(unit)},62)
+    MeasureTitle(if(timing)21 else if(metric=="Upload")9 else 8,(if(inspected)"Selected " else "Median ")+metric.lowercase(),hue)
+    VelocityAnimatedNumber(if(inspected)values[index] else median(values),if(timing)"ms" else unit,{if(timing)it.f() else it.speed(unit)},62)
     if(!timing) {
         Row(horizontalArrangement=Arrangement.spacedBy(18.dp)){
             Tech("●  "+metric.uppercase(),hue)
@@ -106,7 +109,7 @@ fun csv(rows:List<Result>)=buildString {
             }
         }
     }
-    if(inspected) TextButton({inspected=false;index=values.lastIndex}){Text("Show average")}
+    if(inspected) TextButton({inspected=false;index=values.lastIndex}){Text("Show median")}
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
         Text(rows.asReversed()[index].date(),Modifier.weight(1f),fontSize=14.sp,color=muted)
         Text(format(values[index]),fontSize=18.sp,fontFamily=Display)
@@ -114,6 +117,25 @@ fun csv(rows:List<Result>)=buildString {
     }
     Space(12)
     Rule()
+    VelocityWidget("Trends and time of day") {
+        Line("Average",format(values.average()))
+        Line("Personal best",format(if(timing)values.min() else values.max()))
+        if(values.size>=6){
+            val half=values.size/2
+            val early=median(values.take(half))!!
+            val late=median(values.takeLast(half))!!
+            Line("Earlier $half",format(early))
+            Line("Latest $half",format(late))
+            Note("Median change over these groups · "+(if(late>=early)"+" else "−")+format(kotlin.math.abs(late-early)))
+        } else Note("Trends need at least six tests.")
+        val slots=rows.groupBy {
+            java.util.Calendar.getInstance().apply{timeInMillis=it.time}.get(java.util.Calendar.HOUR_OF_DAY)/6
+        }.filterValues{it.size>=3}
+        if(slots.size>=2){
+            Note("Local time · median for periods with at least three tests")
+            slots.toSortedMap().forEach{(h,v)->Line("${h*6}–${6*h+6} h · ${v.size} tests",format(median(v.map{value(it)})!!))}
+        } else Note("Time-of-day comparisons need three tests in each of two six-hour periods.")
+    }
     VelocityWidget("Response history") {
         val recent=rows.take(60).asReversed()
         Note("Idle latency for the last ${recent.size} saved tests. Only completed tests are saved.")
@@ -143,14 +165,22 @@ fun csv(rows:List<Result>)=buildString {
     }
     if(status.isNotEmpty()) Note(status)
     Note("Tap a result for details or select two to compare.")
-    if(picked.size==2) ComparePair(picked,unit)
+    if(picked.size==2){
+        ModalBottomSheet(onDismissRequest={picked=emptyList()},sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),containerColor=surface){
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal=18.dp)){
+                Heading("Compare tests")
+                ComparePair(picked,unit)
+                TextButton({picked=emptyList()}){Text("Done")}
+            }
+        }
+    }
     var limit by remember(rows){mutableIntStateOf(30)}
     val tap=pulse()
     rows.take(limit).forEach { r->
         HorizontalDivider(color=muted.copy(.18f))
         Row(Modifier.fillMaxWidth().combinedClickable(onLongClickLabel="Compare",onLongClick={tap();picked=if(r in picked)picked-r else (picked+r).takeLast(2)}) { detail=r }.padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(r.network, fontFamily=Display,fontSize=18.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                Text(labels.getString(r.time.toString(),null)?.takeIf{it.isNotBlank()}?.let{it+" · "+r.network}?:r.network, fontFamily=Display,fontSize=18.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                 Tech(r.date()+if(r.gaming)"  /  GAMING" else "",size=11)
                 Space(5)
                 Row(verticalAlignment=Alignment.CenterVertically){
@@ -169,32 +199,4 @@ fun csv(rows:List<Result>)=buildString {
     rows.groupBy { it.transport+" · "+it.network }.forEach { (k,v)->Line(k,format(v.map { value(it) }.average())) }
     }
 
-}
-
-@Composable fun ComparePair(picked:List<Result>,unit:String) {
-    Space()
-    Row(Modifier.fillMaxWidth().background(panel,androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).padding(15.dp),
-        horizontalArrangement=Arrangement.spacedBy(12.dp)){
-        picked.forEach { r->
-            Column(Modifier.weight(1f)) {
-                Tech(r.date(),size=11)
-                Text(r.network,fontFamily=Display,fontSize=18.sp)
-                Space(10)
-                Tech("DOWN / "+unit,tint)
-                Text(r.down.rate.speed(unit),fontFamily=Display,fontSize=32.sp,letterSpacing=(-1.3).sp)
-                VelocityInteractiveChart(r.down.samples,"Download Mbps",height=62)
-                Tech("UP / "+unit,blue)
-                Text(r.up.rate.speed(unit),fontFamily=Display,fontSize=23.sp)
-                VelocityInteractiveChart(r.up.samples,"Upload Mbps",blue,height=62)
-                Space(8)
-                Rule()
-                Space(10)
-                Tech("LATENCY",violet)
-                Text(r.ping.ms(),fontFamily=Display,fontSize=23.sp)
-                VelocityInteractiveChart(r.idle,"Latency in ms",violet,height=62)
-                Note("Jitter "+r.jitter.ms())
-            }
-        }
-    }
-    Space()
 }

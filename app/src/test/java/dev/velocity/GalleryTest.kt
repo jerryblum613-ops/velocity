@@ -40,9 +40,9 @@ class GalleryTest {
     private val trace=listOf(2.0,57.0,236.0,320.0,284.0,347.0,350.0,412.0,395.0,416.0,346.0,
         372.0,381.0,429.0,423.0,370.0,401.0,412.0,419.0,405.0)
     private val result=Result(Transfer(382.4,trace,36.2),Transfer(84.7,trace.map{it*.22},48.3),
-        idle,164000000,11.6,EDGE,link.name,false)
+        idle,164000000,11.6,EDGE,link.name,false,probeLog=idle,signal=-52)
     private val history=listOf(382.4,340.0,422.0,415.0,366.0,354.0,383.0,304.0,217.0,283.0,312.0,283.0,320.0).mapIndexed {i,d->
-        result.copy(time=result.time-i*86400000L,down=result.down.copy(rate=d),up=result.up.copy(rate=84.7-i*3+i%3*15),
+        result.copy(signal=if(i==1)-98 else -52,time=result.time-i*86400000L,down=result.down.copy(rate=d),up=result.up.copy(rate=84.7-i*3+i%3*15),
             network=if(i%3==1)"Mobile" else link.name,transport=if(i%3==1)"Cellular" else "Wi-Fi",cell=i%3==1)
     }
     private val signals=listOf(-70,-72,-66,-64,-61,-62,-54,-57,-52,-50,-49,-53,-54,-55,-51,-52).map{it.toDouble()}
@@ -115,7 +115,7 @@ class GalleryTest {
                     MaterialTheme(colorScheme=palette(theme)) {
                         CompositionLocalProvider(LocalMotionOff provides true,LocalNight provides (theme=="Dark")) {
                             val tab=when(page){"analytics","history-detail","compare","technical"->2;"wifi-network","cellular"->1;else->0}
-                            val mode=when(page){"gaming-result","gaming-live"->"Gaming";"coverage","map"->"Wi-Fi";"monitor"->"Stability";else->"Speed"}
+                            val mode=when(page){"gaming-result","gaming-live"->"Gaming";"coverage","map","survey"->"Wi-Fi";"monitor"->"Stability";else->"Speed"}
                             val current=if(page=="cellular")Link("Cellular","Mobile",-88,mapOf("Operator" to "Mobile",
                                 "Radio" to "5G NR","SS RSRP" to "-88 dBm","SS SINR" to "21 dB","VPN" to "Not detected"),true) else link
                             Scaffold(bottomBar={Dock(tab){}}) {insets->
@@ -133,11 +133,18 @@ class GalleryTest {
                                         }
                                         "compare"->{Heading("Compare tests");ComparePair(history.take(2),"Mbps")}
                                         "technical"->Details(result)
+                                        "survey"->RoomSurvey(-61,mapOf("Kitchen" to -50,"Bedroom" to -74,"Living room" to -62)){true}
+                                        "quality"->QualityPanel(result)
+                                        "limited"->QualityPanel(result.copy(probeLog=null,up=result.up.copy(loaded=null)))
+                                        "plan"->Benchmarks(result,history)
+                                        "uses"->Practical(result)
+                                        "estimate"->DownloadTime(result)
+                                        "personal"->Benchmarks(result,history)
                                         "map"->MapGrid(remember { mutableStateOf(intArrayOf(
                                             -60,-52,-50,-55,-62,-58,0,-56,-71,-66,0,-62,
                                             -75,-70,-68,-59,0,-81,-76,-65,0,-79,-73,-71
                                         )) },-71,23,{}){true}
-                                        "history-detail"->{Note(result.date()+" · "+result.network);Readings(result.down.rate,result.up.rate,result.down.samples to result.up.samples);InsightBlock(result,history);Details(result)}
+                                        "history-detail"->{Note(result.date()+" · "+result.network);Readings(result.down.rate,result.up.rate,result.down.samples to result.up.samples);QualityPanel(result);InsightBlock(result,history);Intelligence(result,history,true);Details(result)}
                                         "coverage"->Coverage(link,signals,true)
                                         "wifi-network","cellular"->NetworkPage(current,if(page=="cellular")signals.map{it-36} else signals,emptyList())
                                         "monitor"->{
@@ -163,8 +170,14 @@ class GalleryTest {
             }
         }
         for(t in listOf("Dark","Light")) for(p in listOf("download","upload","completed","gaming-live","gaming-result",
-                "connecting","slow","offline","cancelled","switched","timeout","monitor","coverage","wifi-network","cellular","analytics","history-detail","technical","map","compare")) {
+                "connecting","slow","offline","cancelled","switched","timeout","monitor","coverage","wifi-network","cellular","analytics","history-detail","technical","map","compare",
+                "survey","quality","limited","plan","uses","estimate","personal")) {
+            ui.activity.getSharedPreferences("plans",0).edit().putString("country",if(p=="personal")"ZZ" else "IL")
+                .putString("Wi-Fi/Studio 5G/down","500").putString("Wi-Fi/Studio 5G/up","100").apply()
             ui.runOnUiThread {theme=t;page=p}
+            if(p=="quality")tap("Connection quality")
+            if(p=="uses")tap("Online gaming")
+            if(p=="personal")ui.onNodeWithText("Choose a country").assertExists()
             if(p=="technical") {
                 tap("Technical details")
                 ui.onNodeWithText("Packet loss").performScrollTo()

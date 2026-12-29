@@ -162,10 +162,7 @@ import androidx.compose.ui.window.Popup
                 if(i==0 || i in gaps || (i-1) in gaps)path.moveTo(p.x,p.y) else path.lineTo(p.x,p.y)
             }
             drawPath(path,stroke,style=Stroke((if(primary)3.2f else 2.1f).dp.toPx(),cap=StrokeCap.Round,join=StrokeJoin.Round))
-            if(primary && gaps.isEmpty()){
-                path.lineTo(point(list,list.lastIndex).x,h);path.lineTo(0f,h);path.close()
-                drawPath(path,Brush.verticalGradient(listOf(color.copy(.31f),Color.Transparent)))
-            }
+
             val idx=if(selected in list.indices)selected else list.lastIndex
             if(idx !in gaps){
                 val p=point(list,idx)
@@ -184,44 +181,22 @@ import androidx.compose.ui.window.Popup
     }
 }
 
-// Decorative silk folds are confined to empty states. Live traces only use measurements.
-@Composable fun Silk(color:Color,end:Color,height:Int=90) {
-    Canvas(Modifier.fillMaxWidth().height(height.dp).graphicsLayer()){
-        val w=size.width
-        val h=size.height
-        val gradient=Brush.horizontalGradient(listOf(Color.Transparent,color,end,Color.Transparent))
-        repeat(23){i->
-            val f=i/22f
-            val p=Path().apply {
-                moveTo(0f,h*(.47f+.12f*f))
-                cubicTo(w*.22f,h*(1.38f-f),w*.31f,h*(-.58f+1.8f*f),w*.52f,h*.5f)
-                cubicTo(w*.68f,h*(1.29f-1.7f*f),w*.78f,h*(-.24f+f),w,h*.52f)
-            }
-            drawPath(p,gradient,alpha=.28f+.55f*f,style=Stroke((.65f+.65f*f).dp.toPx()))
-        }
-    }
-}
 @Composable fun VelocityInstrument(live:Live,reduced:Boolean) {
     val unit=LocalUnits.current
     val ready=live.phase=="Ready" || live.problem!=null
     val up=live.phase=="Uploading"
     val rate=live.rate
     val base=ink
-    val back=surface
-    val night=LocalNight.current
+
+
     val main=when {
         live.problem!=null -> amber
         up -> blue
         ready || live.phase=="Downloading" -> tint
         else -> violet
     }
-    val end=when {
-        up -> Color(0xff56e3e6)
-        main==violet -> Color(0xffee91ee)
-        else -> Color(0xffffb366)
-    }
     val preparing=live.phase=="Connecting"
-    val lit=animateFloatAsState(if(ready)0f else 1f,if(reduced)snap() else tween(VelocityMotion.change),label="activate")
+
     val seek=if(preparing && !reduced) rememberInfiniteTransition(label="prepare").animateFloat(0f,1f,
         infiniteRepeatable(tween(930),RepeatMode.Reverse),label="contact") else null
     val fraction=(ln(1+(rate?:0.0))/ln(2501.0)).toFloat().coerceIn(0f,1f)
@@ -233,50 +208,38 @@ import androidx.compose.ui.window.Popup
         Canvas(Modifier.fillMaxSize().graphicsLayer()) {
             val w=size.width
             val c=Offset(w*.5f,w*.46f)
-            val radius=w*.397f
+
             val start=142f
-            val origin=c-Offset(radius,radius)
-            val bounds=Size(2*radius,2*radius)
-            val gradient=Brush.horizontalGradient(listOf(main,androidx.compose.ui.graphics.lerp(main,end,.38f),end))
-            drawCircle(Brush.radialGradient(listOf(main.copy(.018f),main.copy(if(night).17f else .12f),Color.Transparent),
-                c,w*.5f),w*.5f,c)
-            drawArc(base.copy(.085f),start,256f,false,origin,bounds,style=Stroke(.086f*w,cap=StrokeCap.Round))
-            if(ready && live.problem==null){
-                drawArc(gradient,start,256f,false,origin,bounds,style=Stroke(.085f*w,cap=StrokeCap.Round))
-                drawArc(Color.White.copy(.27f),start,256f,false,origin-Offset(.036f*w,.036f*w),
-                    Size(bounds.width+.072f*w,bounds.height+.072f*w),style=Stroke(.0035f*w,cap=StrokeCap.Round))
+
+
+            val f=sweep.value.coerceIn(0f,1f)
+            val active=rate!=null && !ready
+            fun vector(fraction:Float):Offset {
+                val angle=(start+256f*fraction)*PI/180
+                return Offset(cos(angle).toFloat(),sin(angle).toFloat())
             }
-            repeat(65){i->
-                val a=(start+i*4)*PI/180.0
-                val v=Offset(cos(a).toFloat(),sin(a).toFloat())
-                val major=i%8==0
-                drawLine(if(!ready && i/65f<lit.value)main.copy(if(major).94f else .55f) else base.copy(if(major).68f else .32f),c+v*(w*.336f),c+v*(w*if(major).305f else .323f),
-                    if(major)w*.005f else w*.003f,StrokeCap.Round)
-                if(major)drawCircle(main.copy(.8f),w*.004f,c+v*(w*.469f))
+            repeat(81){i->
+                val t=i/80f
+                val v=vector(t)
+                val major=i%10==0
+                val color=when {
+                    active && t<=f && f>0 ->main
+                    major ->base.copy(.59f)
+                    else ->base.copy(.20f)
+                }
+                drawLine(color,c+v*(w*if(major).341f else .361f),c+v*(w*.419f),
+                    w*.009f,StrokeCap.Round)
             }
-        }
-        if(seek!=null) Canvas(Modifier.fillMaxSize()){
-            val a=(142+256*seek.value)*PI/180
-            val w=size.width
-            drawCircle(main,w*.021f,Offset(.5f,.46f)*w+Offset(cos(a).toFloat(),sin(a).toFloat())*(w*.397f))
-        }
-        if(!ready && (rate!=null || live.phase=="Downloading" || up)){
-            Canvas(Modifier.fillMaxSize()) {
-                val w=size.width
-                val c=Offset(w*.5f,w*.46f)
-                val radius=w*.397f
-                val f=sweep.value.coerceIn(0f,1f)
-                val a=(142+256*f)*PI/180.0
-                val cursor=c+Offset(cos(a).toFloat(),sin(a).toFloat())*radius
-                drawArc(Brush.horizontalGradient(listOf(main,end)),142f,256f*f,false,
-                    c-Offset(radius,radius),Size(2*radius,2*radius),style=Stroke(.085f*w,cap=StrokeCap.Round))
-                drawCircle(back,w*.034f,cursor)
-                drawCircle(main,w*.02f,cursor)
+            val marker=when {active->f;seek!=null->seek.value;ready && live.problem==null->0f;else->null}
+            if(marker!=null){
+                val v=vector(marker)
+                drawLine(main,c+v*(w*.315f),c+v*(w*.446f),w*.011f,StrokeCap.Round)
+                drawCircle(main,.015f*w,c+v*(w*.446f))
             }
         }
         Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.padding(top=(width*.062f).dp)){
             if(ready){
-                VelocityIcon(if(live.problem==null)4 else 12,main,34)
+
                 val font=width*if(live.problem!=null).096f else .169f
                 Text(live.problem?.title?:"Ready",fontFamily=Display,fontSize=font.sp,
                     letterSpacing=(-font*.055f).sp,lineHeight=(font*1.18f).sp)
@@ -288,7 +251,7 @@ import androidx.compose.ui.window.Popup
             }
         }
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth(if(ready).56f else .49f)) {
-            if(ready)Silk(main,if(live.problem!=null)main else violet,(width*.176f).toInt())
+            if(ready)Space(4)
             else if(live.trace.isNotEmpty())VelocityInteractiveChart(live.trace,"Live goodput in Mbps",main,height=(width*.18f).toInt())
             else if(live.timing.isNotEmpty() && live.phase=="Idle latency")VelocityInteractiveChart(live.timing,"Idle latency in ms",violet,height=(width*.18f).toInt())
         }

@@ -133,7 +133,10 @@ import kotlin.math.ceil
     Space(10)
     if(signals.isNotEmpty()) VelocityInteractiveChart(signals,"Signal in dBm",blue,height=105)
     Rule()
-    MapGrid(grid,dbm,last,{last=it}) { net==cm.activeNetwork }
+    key(net?.networkHandle,link.name){ RoomSurvey(dbm){net==cm.activeNetwork} }
+    VelocityWidget("Manual signal grid"){
+        MapGrid(grid,dbm,last,{last=it}) { net==cm.activeNetwork }
+    }
     VelocityWidget("Wi-Fi details") {
         Note("dBm measures received power. A drop of 10 dB means one tenth the power. Channel and band describe which frequencies carry your connection.")
         link.info.forEach { (k,v)->Line(k,v) }
@@ -143,7 +146,7 @@ import kotlin.math.ceil
     var points by grid
     val tap=pulse()
     Heading("Coverage map")
-    Note("Use this grid as a floor plan. Tap where you’re standing to record the current reading. Stay on this network. Values closer to zero are stronger.")
+    Note("Choose your own grid positions. Tap where you’re standing to record the current reading. Stay on this network. Values closer to zero are stronger.")
     Spacer(Modifier.height(12.dp))
     repeat(6) { row ->
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {

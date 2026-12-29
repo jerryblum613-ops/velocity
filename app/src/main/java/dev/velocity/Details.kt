@@ -50,7 +50,7 @@ fun Result.advice()=buildList {
     Line("Loaded ↑",r.up.loaded.ms())
     Line("Bufferbloat",r.penalty()?.let { (if(it>50)"High" else if(it>20)"Moderate" else "Low")+" · +"+it.ms() } ?: "Unavailable")
     }
-    r.advice().forEach { Note(it);Spacer(Modifier.height(8.dp)) }
+    if(r.advice().isNotEmpty()) VelocityWidget("What to try") { r.advice().forEach { Note(it);Space(8) } }
     VelocityWidget("Throughput graphs") {
     listOf(r.down,r.up).forEachIndexed { i,t->
         Line(if(i==0)"Download" else "Upload",t.rate.speed(unit)+" "+unit)
@@ -58,9 +58,9 @@ fun Result.advice()=buildList {
         Note("Peak sample  ${t.samples.maxOrNull().speed(unit)} $unit")
     }
     }
-    VelocityWidget("Activity estimates") {
+    VelocityWidget("More activities") {
     Note("These estimates depend on the service and other devices sharing your connection.")
-    uses.forEach { Line(it.title,r.reason(it)) }
+    uses.filter {it.title in listOf("8K streaming","Cloud gaming","Remote work")}.forEach { Line(it.title,r.reason(it)) }
     }
     VelocityWidget("Technical details") {
     Line("Test duration","${r.seconds.f()} seconds")

@@ -35,7 +35,7 @@ with zipfile.ZipFile('build/Velocity-screens.zip','w') as archive:
         shutil.copyfile(source,out/'screens'/source.name)
         archive.write(source,source.name)
 
-priority = ['speed','sample-download','sample-upload','sample-completed','gaming','sample-gaming-live',
+priority = ['speed','sample-download','sample-upload','sample-completed','sample-plan','sample-quality','sample-uses','sample-survey','sample-estimate','gaming','sample-gaming-live',
     'sample-gaming-result','stability','sample-monitor','disconnected','sample-coverage','network',
     'sample-wifi-network','sample-cellular','empty','sample-analytics','sample-history-detail','settings']
 names = [p.stem[5:] for p in captures if p.stem.startswith('Dark-')]
@@ -49,7 +49,7 @@ for name in ordered:
     rows.append(f'<article><h2>{title}<small>{sample}</small></h2><div>{images}</div></article>')
 # Android RemoteViews, rendered by the launcher snapshot test.
 widget_images = sorted(Path('app/build/renders').glob('widget-*.png'))
-assert len(widget_images) == 5
+assert len(widget_images) == 6
 for source in widget_images:
     shutil.copyfile(source, out/source.name)
     title = source.stem.split('-')[1].title().replace('Wifi','Wi-Fi')

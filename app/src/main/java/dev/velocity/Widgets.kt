@@ -12,7 +12,7 @@ import java.util.Date
 import kotlin.math.*
 
 enum class Snapshot(val title:String,val icon:Int) {
-    SPEED("Speed",0), WIFI("Wi-Fi signal",7), HISTORY("Downloads",2),
+    QUALITY("Quality",14), SPEED("Speed",0), WIFI("Wi-Fi signal",7), HISTORY("Downloads",2),
     QUICK("Open Speed",0), STABILITY("Reliability",6)
 }
 
@@ -21,13 +21,14 @@ abstract class SnapshotProvider(private val kind:Snapshot):AppWidgetProvider(){
         manager.updateAppWidget(ids,renderWidget(c,kind))
     }
 }
+class QualitySnapshot:SnapshotProvider(Snapshot.QUALITY)
 class Latest:SnapshotProvider(Snapshot.SPEED)
 class WifiSnapshot:SnapshotProvider(Snapshot.WIFI)
 class Trend:SnapshotProvider(Snapshot.HISTORY)
 class Launcher:SnapshotProvider(Snapshot.QUICK)
 class Reliability:SnapshotProvider(Snapshot.STABILITY)
 
-private val providers=mapOf(Snapshot.SPEED to Latest::class.java,Snapshot.HISTORY to Trend::class.java,
+private val providers=mapOf(Snapshot.QUALITY to QualitySnapshot::class.java,Snapshot.SPEED to Latest::class.java,Snapshot.HISTORY to Trend::class.java,
     Snapshot.WIFI to WifiSnapshot::class.java,Snapshot.STABILITY to Reliability::class.java)
 private val Context.velocity get()=getSharedPreferences("velocity",0)
 private fun refresh(c:Context,kind:Snapshot){
@@ -37,8 +38,11 @@ private fun refresh(c:Context,kind:Snapshot){
 }
 
 fun widget(c:Context,r:Result?,history:List<Double> = emptyList()){
+    val score=r?.score()
     val edit=c.velocity.edit().remove("latest").putLong("latestTime",r?.time?:0L)
         .putString("down",r?.down?.rate?.toString()).putString("up",r?.up?.rate?.toString())
+        .putString("quality",score?.value?.toString())
+        .putString("rating",score?.let{it.rating+if(it.partial)" · Partial" else ""})
         .putString("trend",history.joinToString(","))
     if(r==null)edit.remove("replies").remove("repliesAt").remove("wifi").remove("wifiAt")
     edit.apply()
@@ -66,6 +70,7 @@ internal fun renderWidget(c:Context,kind:Snapshot):RemoteViews{
     val views=RemoteViews(c.packageName,if(quick)R.layout.quick else R.layout.latest)
     val stamp=p.getLong(when(kind){Snapshot.WIFI->"wifiAt"; Snapshot.STABILITY->"repliesAt";else->"latestTime"},0)
     val values=when(kind){
+        Snapshot.QUALITY->p.getString("quality",null)
         Snapshot.STABILITY->p.getString("replies",null)
         Snapshot.HISTORY->p.getString("trend",null)
         Snapshot.WIFI->p.getString("wifi",null)
@@ -81,6 +86,7 @@ internal fun renderWidget(c:Context,kind:Snapshot):RemoteViews{
             Snapshot.STABILITY->"Run Stability"
             else->"Run Speed"
         }
+        kind==Snapshot.QUALITY->latest?.toInt().toString()+" / 100"
         kind==Snapshot.STABILITY->(100.0*measured.size/values.size).f()+"%"
         kind==Snapshot.WIFI->latest?.toInt().toString()+" dBm"
         kind==Snapshot.HISTORY->measured.average().speed(unit)+" "+unit+" avg"
@@ -102,7 +108,7 @@ internal fun renderWidget(c:Context,kind:Snapshot):RemoteViews{
                 cells(recent,60,8,listOf(hue,Color(0xffffbd62),Color(0xffff8987),track,Color.White))
             }
             else->{
-                val f=when{quick->1f;latest==null->0f;kind==Snapshot.WIFI->((latest+95)/56).toFloat()
+                val f=when{quick->1f;latest==null->0f;kind==Snapshot.QUALITY->latest.toFloat()/100f;kind==Snapshot.WIFI->((latest+95)/56).toFloat()
                     else->(ln(1+latest)/ln(2501.0)).toFloat()}
                 segments(f,hue,track)
                 inset(58f){glyph(kind.icon,hue)}
@@ -113,6 +119,7 @@ internal fun renderWidget(c:Context,kind:Snapshot):RemoteViews{
     if(!quick){
         val date=if(stamp>0)java.text.SimpleDateFormat("MMM d, HH:mm",java.util.Locale.getDefault()).format(Date(stamp)) else ""
         val extra=when(kind){
+            Snapshot.QUALITY->p.getString("rating",null)?.plus("\n").orEmpty()
             Snapshot.SPEED->p.getString("up",null)?.toDoubleOrNull()?.let{"↑ "+it.speed(unit)+" "+unit+"\n"}.orEmpty()
             Snapshot.STABILITY->if(values.isEmpty())"" else "Last ${min(60,values.size)} of ${values.size}\n"
             Snapshot.HISTORY->if(values.isEmpty())"" else "${values.size} tests · "

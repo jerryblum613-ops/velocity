@@ -73,9 +73,9 @@ section{padding:50px 0}.split{gap:10px}
 </header>
 <main>
 <div>
-<div class="label">Velocity 4.1   /   Android 12+</div>
+<div class="label">Velocity 5.0   /   Android 12+</div>
 <h1>Know your<br><span>connection.</span></h1>
-<p>Measure your speed in one tap. Check gaming latency, track interruptions and map Wi-Fi coverage room by room.</p>
+<p>Find out what your Wi-Fi can handle. Compare your speed with your plan, past tests and published national medians.</p>
 <a class="button" href="{{url}}">Download APK <svg width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v14m-6-6 6 6 6-6M3 16v5h18v-5"/></svg></a>
 <div class="meta"><span data-version>{{version}}</span> &nbsp;·&nbsp; <span data-size>{{size}}</span> &nbsp;·&nbsp; Android 12+<br>Debug-signed build for testing</div><p style="font-size:16px;margin-top:24px"><a href="gallery.html">Explore light and dark screens</a></p>
 </div>
@@ -90,17 +90,17 @@ section{padding:50px 0}.split{gap:10px}
 <article><svg viewBox="0 0 300 80" aria-hidden="true"><path d="M0 55H50L61 35 70 55H94L107 7 120 68 137 34 150 55H185L201 21 214 55H300"/></svg>
 <h3>Timing under pressure</h3><p>Gaming compares 24 idle probes with timing during downloads and uploads. Stability follows up to 300 HTTP probes and checks DNS.</p></article>
 <article><svg viewBox="0 0 300 80" aria-hidden="true"><path d="M8 60Q78 -26 148 60T288 60M8 70Q78 0 148 60T288 44M8 78Q78 24 148 60T288 28"/></svg>
-<h3>Room by room</h3><p>Tap your position on a grid to record signal strength in dBm. Compare weak spots without sharing a floor plan or location.</p></article>
+<h3>Room by room</h3><p>Name each room and record its signal strength. Compare weak spots without sharing a floor plan or location.</p></article>
 <article><svg viewBox="0 0 300 80" aria-hidden="true"><path d="M0 67 58 40 100 48 158 18 204 39 290 8"/><path opacity=".5" d="M0 74 58 62 100 66 158 43 204 58 290 31"/></svg>
-<h3>Your local history</h3><p>Compare two tests, filter by connection, or export CSV and JSON. Keep results on your device or switch saving off.</p></article>
+<h3>Plan and history</h3><p>Compare two tests, filter by connection, or export CSV and JSON. Keep results on your device or switch saving off.</p></article>
 </div>
 </section>
 <section class="split" id="install"><div><small>Android 12 and newer</small><h2>Get Velocity.</h2><p>Version <span data-version>{{version}}</span> · <span data-size>{{size}}</span></p><a id="release" href="{{repo}}/releases/tag/{{version}}">View release on GitHub</a></div>
 <div>
-<details open><summary>Install the APK</summary><ol><li>Download Velocity-debug.apk on your Android device.</li><li>Check the SHA-256 below. Open the file and, if prompted, allow this source to install apps.</li><li>Tap Install. You can turn off that permission afterward.</li></ol><p>This is a debug build. A different signing key may require uninstalling an older build. Export your history first.</p></details>
+<details open><summary>Install the APK</summary><ol><li>Download Velocity-debug.apk on your Android device.</li><li>Check the SHA-256 below. Open the file and, if prompted, allow this source to install apps.</li><li>Tap Install. You can turn off that permission afterward.</li></ol><p>This is a debug build. Velocity 5 installs separately from 4.x. Keep your old app to access its saved results.</p></details>
 <details><summary>Verify SHA-256</summary><code>{{sha256}}</code><p>Compare this value with the output of sha256sum Velocity-debug.apk.</p></details>
-<details><summary>Release notes · {{version}}</summary><p>Velocity 4.1 adds five Android home screen widgets, an interactive reliability grid and a segmented Wi-Fi gauge. Drag across History to inspect individual tests. Compare both themes in the <a href="gallery.html">screenshot gallery</a>.</p></details>
-<details id="privacy"><summary>Privacy policy</summary><p>No account, ads or analytics SDK. Tests connect to Cloudflare or your chosen origin, which receives your IP and test traffic. Cloudflare may use measurements for aggregate insights. DNS diagnostics resolve example.com. Testing uses up to 192 MB of payload or 12 MB in low-data mode, plus overhead.</p><p>Optional location and phone permissions reveal local network details. Saved history and exports may include Wi-Fi names. Widgets show timestamped local snapshots. Clear saved results in Settings to erase history and widget readings. Shared image cards exclude network names. The hosting provider receives site requests. GitHub receives requests for current release metadata and APK downloads.</p></details>
+<details><summary>Release notes · {{version}}</summary><p>Velocity 5.0 adds a transparent quality score, activity ratings, a room survey and download time estimates. The separate Velocity 5 installation starts with empty history. Compare both themes in the <a href="gallery.html">screenshot gallery</a>.</p></details>
+<details id="privacy"><summary>Privacy policy</summary><p>No account, ads or analytics SDK. Tests connect to Cloudflare or your chosen origin, which receives your IP and test traffic. Cloudflare may use measurements for aggregate insights. DNS diagnostics resolve example.com. Testing uses up to 192 MB of payload or 12 MB in low-data mode, plus overhead.</p><p>Optional location and phone permissions reveal local network details. Saved history and exports may include Wi-Fi names. Widgets show timestamped local snapshots. Clear saved results in Settings to erase tests, labels and widget readings. Plan speeds stay local until removed. National references are included offline. Opening a source link visits DataReportal. Shared image cards exclude network names. The hosting provider receives site requests. GitHub receives requests for current release metadata and APK downloads.</p></details>
 </div></section>
 <footer>Velocity for Android <a href="{{repo}}/issues">Report an issue</a></footer>
 </div>

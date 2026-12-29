@@ -27,14 +27,7 @@ PYTHON
   grep -q 'text="Speed"' "$1.xml"
   grep -q 'text="Start test"' "$1.xml"
 }
-adb install v4.0.0/Velocity-debug.apk
-adb install v4.1.0/Velocity-parallel.apk
-adb shell pm list packages dev.velocity
-check_launch dev.velocity.parallel
-adb shell dumpsys package dev.velocity | grep 'versionName=4.0.0'
-if ! adb install -r v4.1.0/Velocity-debug.apk; then
-  echo 'Original release has a different certificate. Testing fresh installation.'
-  adb uninstall dev.velocity
-  adb install v4.1.0/Velocity-debug.apk
-fi
-check_launch dev.velocity
+adb install v4.1.0/Velocity-debug.apk
+adb install v5.0.0/Velocity-debug.apk
+check_launch dev.velocity.v5
+adb shell dumpsys package dev.velocity | grep 'versionName=4.1.0'

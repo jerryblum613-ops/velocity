@@ -114,7 +114,7 @@ object VelocityMotion {
 }
 
 @Composable fun InsightBlock(r:Result,history:List<Result>) {
-    val finding=remember(r,history){r.insight(history)}
+    val finding=remember(r,history){r.takeaway(history)}
     val off=LocalMotionOff.current
     val entry=remember(r.time){Animatable(if(off)1f else 0f)}
     LaunchedEffect(entry){entry.animateTo(1f,tween(VelocityMotion.finish))}

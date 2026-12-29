@@ -158,6 +158,9 @@ class MainActivity:ComponentActivity() {
                             Toggle("Reduce motion & haptics",reduced){reduced=it}
                             Toggle("Low data • 12 MB payload",low){low=it}
                             Toggle("Monitor signal while open",monitor){monitor=it}
+                            if(link.kind in listOf("Wi-Fi","Cellular","Ethernet")){
+                                VelocityWidget("Internet plan"){PlanEditor(link.name,link.kind)}
+                            }
                             Server(server){server=it}
                             Section(16,"Privacy")
                             Toggle("Save results on this device",save){save=it}
@@ -172,7 +175,7 @@ class MainActivity:ComponentActivity() {
                                 dismissButton={TextButton({confirm=false}){Text("Cancel")}})
                             VelocityWidget("Download time calculator") { Calculator(result?.down?.rate?:model.latest.collectAsStateWithLifecycle().value?.down?.rate) }
                             VelocityWidget("Typeface license") { Note(remember { context.resources.openRawResource(R.raw.manrope_license).bufferedReader().use { it.readText() } }) }
-                            Space();Tech("VELOCITY   4.1.0    /    ANDROID 12+")
+                            Space();Tech("VELOCITY   5.0.0    /    ANDROID 12+")
                         }
                         }
                     }
@@ -230,8 +233,8 @@ class MainActivity:ComponentActivity() {
                     val r=minOf(size.width*.39f,size.height*.31f)
                     val pos=Offset(center.x,size.height*.41f)
                     val a=if(name=="Dynamic")scheme.tertiary else accent
-                    drawCircle(Brush.radialGradient(listOf(a.copy(.26f),Color.Transparent),pos,r*1.4f),r*1.4f,pos)
-                    drawArc(Brush.horizontalGradient(listOf(a,Color(0xffffac74))),142f,256f,false,pos-Offset(r,r),Size(2*r,2*r),style=Stroke(r*.24f,cap=StrokeCap.Round))
+                    repeat(34){i-> drawArc(if(i<21)a else fg.copy(.24f),142f+i*7.6f,5f,false,
+                        pos-Offset(r,r),Size(2*r,2*r),style=Stroke(r*.16f)) }
                     drawLine(fg,pos-Offset(.34f*r,0f),pos+Offset(.34f*r,0f),r*.15f,StrokeCap.Round)
                     repeat(2){i->
                         val x=size.width*(.06f+i*.46f)

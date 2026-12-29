@@ -150,6 +150,15 @@ fun DrawScope.glyph(id:Int,color:Color,progress:Float=1f) {
             16->{drawRoundRect(color,p(5,10),Size(14*s,11*s),CornerRadius(2*s),Stroke(2*s));arc(5f,180f,180f,10);line(12,14,12,16)}
             17->{line(5,8,12,15);line(12,15,19,8)}
             18->{repeat(4){line(4+it*5,20,4+it*5,17-it*5,2.7f)}}
+            22->{drawRoundRect(color,p(2,6),Size(20*s,13*s),CornerRadius(5*s),Stroke(1.8f*s))
+                line(6,12,10,12);line(8,10,8,14);drawCircle(color,s*1.25f,p(15,13));drawCircle(color,s*1.25f,p(18,10))}
+            23->{drawRoundRect(color,p(2,4),Size(20*s,14*s),CornerRadius(2*s),Stroke(1.8f*s))
+                line(8,21,16,21);poly(10,8,15,11,10,14)}
+            24->{drawRoundRect(color,p(2,6),Size(13*s,12*s),CornerRadius(3*s),Stroke(1.8f*s))
+                line(15,10,22,6);line(22,6,22,18);line(22,18,15,14)}
+            25->{line(12,3,12,15);line(7,10,12,15);line(12,15,17,10);line(3,16,3,20);line(3,20,21,20);line(21,20,21,16)}
+            26->{ring(12,9,6f);arc(4f,90f,180f,14);line(12,21,12,10);line(8,14,12,10);line(12,10,16,14)}
+            27->{ring(9,8,3.3f);ring(17,9,2.6f);drawArc(color,180f,180f,false,p(2,14),Size(14*s,12*s),style=Stroke(1.8f*s));line(17,14,21,17);line(21,17,21,20)}
             20->{drawRoundRect(color,p(2,12),Size(20*s,8*s),CornerRadius(3*s),Stroke(1.8f*s))
                 line(5,12,5,4);line(19,12,19,4);repeat(3){drawCircle(color,s,p(7+it*4,16))}}
             21->{ring(12,12,9f);line(12,6,12,12);line(12,12,16,15)}
@@ -166,9 +175,7 @@ val amber @Composable get()=if(LocalNight.current)Color(0xffffbd62) else Color(0
 @Composable fun Modifier.layer(hue:Color,corner:Int=26):Modifier {
     val shape=RoundedCornerShape(corner.dp)
     val base=panel
-    return this.clip(shape).background(Brush.linearGradient(listOf(
-        hue.copy(if(LocalNight.current).16f else .11f).compositeOver(base),base,base)))
-        .border(1.dp,Brush.linearGradient(listOf(hue.copy(.22f),Color.Transparent,ink.copy(.06f))),shape)
+    return this.clip(shape).background(base).border(1.dp,hue.copy(.1f),shape)
 }
 @Composable fun MeasureTitle(icon:Int,name:String,color:Color,flow:Boolean=false) {
     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){

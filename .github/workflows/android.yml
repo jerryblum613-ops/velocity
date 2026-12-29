@@ -24,7 +24,7 @@ jobs:
           path: ~/.m2/repository/org/robolectric/android-all-instrumented
           key: robolectric-14-15-i7
       - run: bash .github/prepare-sdk.sh
-      - run: ./gradlew testDebugUnitTest lintDebug assembleDebug
+      - run: ./gradlew -PparallelInstall=true testDebugUnitTest lintDebug assembleDebug
       - name: Prepare verified debug package
         run: |
           version=v$(jq -r '.elements[0].versionName' app/build/outputs/apk/debug/output-metadata.json)
@@ -56,7 +56,7 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" Velocity-debug.apk* build/site/release.json build/Velocity-screens.zip --verify-tag --repo "$GITHUB_REPOSITORY" --title "Velocity $GITHUB_REF_NAME • debug" --notes "Android 12+. Debug-signed testing build. A signing change may require uninstalling a previous build. Export history first." --generate-notes
+          gh release create "$GITHUB_REF_NAME" Velocity-debug.apk* build/site/release.json build/Velocity-screens.zip --verify-tag --repo "$GITHUB_REPOSITORY" --title "Velocity $GITHUB_REF_NAME • debug" --notes "Android 12+. Debug-signed testing build. Velocity 5 installs alongside Velocity 4.x with separate history." --generate-notes
   pages:
     needs: release
     runs-on: ubuntu-latest

@@ -51,6 +51,7 @@ class Model(val app:Application):AndroidViewModel(app) {
     fun clear() {
         viewModelScope.launch {
             db.tests().clear()
+            app.getSharedPreferences("rooms",0).edit().clear().apply()
             result.value=null
             if(!running.value)live.value=Live()
             withContext(Dispatchers.IO){ widget(app,null) }
@@ -106,7 +107,7 @@ class Model(val app:Application):AndroidViewModel(app) {
                     }
                 }
                 engine=test
-                val r=test.run(link.name,link.kind=="Cellular").copy(transport=link.kind,gaming=gaming)
+                val r=test.run(link.name,link.kind=="Cellular").copy(transport=link.kind,gaming=gaming,signal=link.dbm,lowData=low)
                 ensureActive()
                 if(ticket!=sequence)return@launch
                 result.value=r

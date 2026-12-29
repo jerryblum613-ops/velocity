@@ -37,17 +37,11 @@ import kotlin.math.*
         val u=size.minDimension/250f
         val c=center
         fun point(x:Number,y:Number)=c+Offset(x.toFloat()*u,y.toFloat()*u)
-        drawCircle(Brush.radialGradient(listOf(first.copy(.23f),Color.Transparent),c,137*u),137*u,c)
-        repeat(44){i->
-            val a=2*PI*i/44
-            val pos=point(cos(a)*132,sin(a)*92)
-            drawCircle(if(i%7==0)first else edge.copy(.22f),u*if(i%7==0)3.5f else 1.25f,pos)
-        }
         if(wifi) {
             for(i in 1..3){
                 val r=u*(24*i+9)
                 val origin=point(0,14)
-                drawArc(Brush.horizontalGradient(listOf(first,last)),224f,92f,false,origin-Offset(r,r),Size(2*r,2*r),
+                drawArc(first,224f,92f,false,origin-Offset(r,r),Size(2*r,2*r),
                     style=Stroke(11*u,cap=StrokeCap.Round))
             }
             drawCircle(first,8*u,point(0,14))
@@ -63,7 +57,7 @@ import kotlin.math.*
                 if(i==2){
                     repeat(5){k->
                         val h=(25+k*10+(if(k==2)-14 else 0))*u
-                        drawRoundRect(Brush.verticalGradient(listOf(first,last),base.y,base.y+122*u),
+                        drawRoundRect(first,
                             base+Offset((22+23*k)*u,99*u-h),Size(15*u,h),CornerRadius(8*u))
                     }
                     drawCircle(first,u*6,base+Offset(27*u,24*u))
@@ -181,7 +175,7 @@ import kotlin.math.*
             Space(12)
             Text("Does it hold up?",fontFamily=Display,fontSize=36.sp,letterSpacing=(-1.6).sp)
             Note("Watch for dropped connections and sudden delays.")
-            Silk(mint,blue,132)
+            Space(18)
             Rule()
             Space(14)
             Row(verticalAlignment=Alignment.CenterVertically){
@@ -227,7 +221,7 @@ import kotlin.math.*
     Space(5)
     PairStats("Median latency",median(valid)?.ms()?:"—","95th percentile",
         if(valid.isEmpty())"—" else valid.sorted()[ceil(valid.size*.95).toInt()-1].ms())
-    if(readings.isEmpty())Silk(mint,blue,92) else {
+    if(readings.isEmpty())Space(8) else {
         val recent=readings.takeLast(60)
         VelocityInteractiveChart(recent.map {it?:median(valid)?:0.0},"Recent latency in ms",violet,height=116,
             gaps=recent.indices.filter {recent[it]==null}.toSet())

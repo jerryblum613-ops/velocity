@@ -16,7 +16,7 @@ data class Live(val phase:String="Ready", val rate:Double?=null, val trace:List<
 data class Transfer(val rate:Double, val samples:List<Double>, val loaded:Double?)
 data class Result(val down:Transfer, val up:Transfer, val idle:List<Double>, val bytes:Long,
                   val seconds:Double, val server:String, val network:String, val cell:Boolean,
-                  val time:Long=System.currentTimeMillis(), val transport:String=if(cell) "Cellular" else "Wi-Fi",val gaming:Boolean=false,val probeLog:List<Double?>?=null) {
+                  val time:Long=System.currentTimeMillis(), val transport:String=if(cell) "Cellular" else "Wi-Fi",val gaming:Boolean=false,val probeLog:List<Double?>?=null,val signal:Int?=null,val lowData:Boolean=false) {
     val ping get() = median(idle)!!
     val jitter get() = idle.zipWithNext { a,b -> abs(a-b) }.average()
 }
@@ -106,7 +106,7 @@ class Engine(private val server:String, private val low:Boolean, private val con
             emit(Live("Uploading",progress=.58f,down=down.rate,ping=ping,bytes=total.get(),timing=log.map{it?:0.0},idleTiming=idle,gaps=log.indices.filter{log[it]==null}.toSet()))
             val up=transfer(true,ping,down.rate,idle)
             checkLink()
-            Result(down,up,idle,total.get(),(System.nanoTime()-start)/1e9,server,network,cell,probeLog=if(gaming)log.toList() else null)
+            Result(down,up,idle,total.get(),(System.nanoTime()-start)/1e9,server,network,cell,probeLog=log.toList())
         } finally { stop() }
     }
     private suspend fun transfer(upload:Boolean,ping:Double,down:Double?,idle:List<Double>):Transfer=coroutineScope {

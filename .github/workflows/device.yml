@@ -19,7 +19,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;34.0.0"
-          ./gradlew assembleDebug
+          ./gradlew -PparallelInstall=true assembleDebug
           ./gradlew --stop
           command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y ffmpeg)
           sudo setfacl -m u:$USER:rw /dev/kvm
