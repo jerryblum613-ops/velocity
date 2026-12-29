@@ -43,6 +43,8 @@ def audit(row):
         check(math.isclose(rate, result["rate"], rel_tol=1e-9), "rate mismatch")
         total = size + stats["warmBytes"]
         cap = (6 if quick else limit) * 1_000_000
+        if phase == "down" and (row.get("stations") or {}).get("name"):
+            cap = (5 if quick else 366) * 1048576
         check(total <= cap and stats["capped"] == (total == cap), "payload cap")
         totals += total
         log.extend(stats["probes"])

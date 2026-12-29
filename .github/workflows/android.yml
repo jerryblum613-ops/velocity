@@ -56,7 +56,7 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" Velocity-debug.apk* build/site/release.json build/Velocity-screens.zip --verify-tag --repo "$GITHUB_REPOSITORY" --title "Velocity $GITHUB_REF_NAME • debug" --notes "Android 12+. Debug-signed testing build. Velocity 5.3 installs alongside 5.2 with separate history. Full on unmetered Wi-Fi and Ethernet uses up to 576 MB plus overhead. Quick uses up to 12 MB. Includes sustained download rates and raw HTTP vs estimated network delay. See MEASUREMENT.md for the timing and scoring audit." --generate-notes
+          gh release create "$GITHUB_REF_NAME" Velocity-debug.apk* build/site/release.json build/Velocity-screens.zip --verify-tag --repo "$GITHUB_REPOSITORY" --title "Velocity $GITHUB_REF_NAME • debug" --notes "Android 12+. Debug-signed testing build. Velocity 5.4 installs alongside 5.3 with separate history. Full on unmetered Wi-Fi and Ethernet uses up to 576 MB plus overhead. Quick uses up to 12 MB. Choose Settings → Test server → LibreSpeed to compare up to three authorized regional backends. Cloudflare remains available as a fallback. See MEASUREMENT.md for the timing and scoring audit." --generate-notes
   pages:
     needs: release
     runs-on: ubuntu-latest

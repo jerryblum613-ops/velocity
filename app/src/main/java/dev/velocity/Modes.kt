@@ -251,7 +251,7 @@ val tabs=listOf("Test","Network","History","Settings")
         !running && r==null && (live.phase=="Complete" || live.problem==Problem.OFFLINE || wasGaming!=gaming) -> Live()
         else -> live
     }
-    val selected=if(server==EDGE)"Auto · Cloudflare" else server.removePrefix("https://")
+    val selected=serverLabel(server)
     val dial:@Composable ()->Unit={
         if(gaming) GamingPanel(state,r,running) else {
             val tall=LocalConfiguration.current.screenHeightDp>=875

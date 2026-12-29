@@ -176,7 +176,7 @@ class MainActivity:ComponentActivity() {
                             Toggle("Save results on this device",save){save=it}
                             Note("Saving includes widget readings. Clear saved results to erase both.")
                             VelocityWidget("What gets shared?"){
-                                Note("Exports include visible network names. Shared images omit them. On Wi-Fi, local echo checks use your default gateway. Test servers see your IP address and test traffic. Cloudflare may collect measurements. No analytics SDK or background monitoring.")
+                                Note("Exports include visible network names. Shared images omit them. On Wi-Fi, local echo checks use your default gateway. Test servers see your IP address and test traffic. Cloudflare may collect measurements. LibreSpeed directory requests and server checks reveal your IP to their operators. No analytics SDK or background monitoring.")
                             }
                             var confirm by remember { mutableStateOf(false) }
                             TextButton({confirm=true}) { Text("Clear saved results") }
@@ -185,7 +185,7 @@ class MainActivity:ComponentActivity() {
                                 dismissButton={TextButton({confirm=false}){Text("Cancel")}})
                             VelocityWidget("Download time calculator") { Calculator(result?.down?.rate?:model.latest.collectAsStateWithLifecycle().value?.down?.rate) }
                             VelocityWidget("Typeface license") { Note(remember { context.resources.openRawResource(R.raw.manrope_license).bufferedReader().use { it.readText() } }) }
-                            Space();Tech("VELOCITY   5.3.0    /    ANDROID 12+")
+                            Space();Tech("VELOCITY   5.4.0    /    ANDROID 12+")
                         }
                         }
                     }
@@ -202,15 +202,22 @@ class MainActivity:ComponentActivity() {
     }
 }
 @Composable fun Server(server:String,select:(String)->Unit) {
-    var custom by remember(server) { mutableStateOf(server!=EDGE) }
-    var draft by rememberSaveable { mutableStateOf(if(server==EDGE) "" else server) }
-    Section(12,"Test server")
-    Chips(listOf("Automatic","Custom"),if(custom)"Custom" else "Automatic") {
-        custom=it=="Custom"
-        if(!custom) select(EDGE)
+    val current=when{
+        server.startsWith(LIBRE)->"LibreSpeed"
+        server==EDGE->"Automatic"
+        else->"Custom"
     }
-    Note(if(server==EDGE) "Velocity checks up to two Cloudflare routes and uses the lowest warm delay. Both can reach the same location. Choose Custom for an authorized local server." else server)
-    if(custom) {
+    var page by rememberSaveable(server){mutableStateOf(current)}
+    var draft by rememberSaveable { mutableStateOf(if(current=="Custom")server else "") }
+    Section(12,"Test server")
+    Chips(listOf("Automatic","LibreSpeed","Custom"),page) {
+        page=it
+        if(it=="Automatic")select(EDGE)
+    }
+    Note("Active · "+serverLabel(server))
+    if(page=="Automatic")Note("Cloudflare checks up to two routes. For a regional comparison, choose LibreSpeed.")
+    if(page=="LibreSpeed")LibrePicker(server,select)
+    if(page=="Custom") {
         OutlinedTextField(draft,{draft=it},label={Text("Authorized HTTPS origin")},singleLine=true)
         val valid=runCatching { endpoint(draft) }.getOrNull()
         if(valid==null && draft.isNotBlank())Note("Enter an HTTPS origin without a path or query.")
@@ -287,4 +294,49 @@ class MainActivity:ComponentActivity() {
         Note(report)
         Note("Median of five warm requests each. A shorter delay can help gaming. It does not predict server capacity or distance.")
     }
+}
+
+@Composable private fun LibrePicker(server:String,select:(String)->Unit){
+    var selected by remember(server){mutableStateOf(pool(server))}
+    var choices by remember{mutableStateOf(emptyList<Station>())}
+    var address by rememberSaveable{mutableStateOf("")}
+    var loading by remember{mutableStateOf(false)}
+    var error by remember{mutableStateOf(false)}
+    val scope=rememberCoroutineScope()
+    Note("Pick up to three servers you’re allowed to use. Each test checks their warm delay and uses the fastest responder. If none qualify, Cloudflare handles the test.")
+    Note("Loading the public directory contacts LibreSpeed. Selected operators see your IP and test traffic. No results are posted to the directory.")
+    selected.forEach { station->
+        Row(verticalAlignment=Alignment.CenterVertically){
+            Text(station.name,Modifier.weight(1f))
+            TextButton({selected=selected-station}){Text("Remove")}
+        }
+    }
+    val config=selected.takeIf{it.isNotEmpty()}?.let(::pack)
+    if(config!=null){
+        Button({select(config)},enabled=config!=server,modifier=Modifier.fillMaxWidth()){
+            Text(if(config==server)"LibreSpeed active" else "Use ${selected.size} "+if(selected.size==1)"server" else "servers")
+        }
+    }
+    if(selected.size<3){
+        TextButton(enabled=!loading,onClick={
+            if(choices.isNotEmpty())choices=emptyList() else scope.launch {
+                loading=true
+                error=false
+                try { choices=directory() } catch(_:java.io.IOException){error=true} finally {loading=false}
+            }
+        }){Text(if(loading)"Loading…" else if(choices.isEmpty())"Browse community servers" else "Hide directory")}
+        if(error)Note("Directory unavailable. Retry or add an authorized backend below.")
+        choices.filter{item->selected.none{it.base==item.base}}.forEach { item->
+            Column(Modifier.fillMaxWidth().clickable{selected=selected+item}.padding(vertical=10.dp)){
+                Text("+  "+item.name,fontFamily=Display)
+                Note(item.base.removePrefix("https://"))
+            }
+        }
+        OutlinedTextField(address,{address=it},label={Text("Your HTTPS backend folder")},singleLine=true)
+        Note("For your own server, enter the folder containing garbage.php and empty.php, usually ending in /backend.")
+        val valid=runCatching{backend(address)}.getOrNull()
+        TextButton({valid?.let{selected=selected+Station(it.removePrefix("https://"),it,false);address=""}},
+            enabled=valid!=null && selected.none{it.base==valid}){Text("Add backend")}
+    }
+    if(selected.isEmpty() && server.startsWith(LIBRE))Note("Select Automatic above to switch back to Cloudflare.")
 }

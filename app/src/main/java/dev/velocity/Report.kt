@@ -375,7 +375,7 @@ fun String.validNumber()=trim().replace(',','.').toDoubleOrNull()?.takeIf{it.isF
 @Composable private fun RouteReport(r:Result){
     val wifi=r.transport=="Wi-Fi"
     val edges=r.edgeSet()
-    val server=if(r.server==EDGE)"Cloudflare" else r.server.removePrefix("https://")
+    val server=r.stations?.name?:if(r.server==EDGE)"Cloudflare" else r.server.removePrefix("https://")
     val edge=edges.joinToString(" / ")
     val heading=if(edge.isEmpty())server else "$server · $edge"
     if(r.timings!=null){
@@ -387,7 +387,14 @@ fun String.validNumber()=trim().replace(',','.').toDoubleOrNull()?.takeIf{it.isF
         PairStats("Router jitter",r.router?.jitter.ms(),"Server jitter",r.jitter.ms())
     }
     if(edges.size>1)Note("The serving edge changed. Repeat before comparing these timings.")
+    if(r.stations!=null && r.stations.name==null)Note("Used Cloudflare because no selected LibreSpeed server passed the checks.")
     VelocityWidget("Test route · $heading"){
+        r.stations?.let { report->
+            if(report.name!=null)Note("LibreSpeed · ${r.server}")
+            report.trials.forEach { Line(it.label,it.medianMs?.ms()?:"Unavailable") }
+            Note("Three warm HTTP checks per available server. Lower delay can help responsiveness, but doesn’t guarantee more bandwidth.")
+            Space(10)
+        }
         if(wifi){
             PairStats("Router delay",r.router?.delay.ms(),"Server delay",r.ping.ms())
             if(r.router==null)Note("No reliable router reading. Some devices and routers block local echo, and IPv6-only networks have no IPv4 gateway.")

@@ -22,16 +22,19 @@ data class PhaseStats(
     val jitter get()=typicalJitter(probes)
 }
 
-data class Profile(val quick:Boolean,val upload:Boolean,val cloud:Boolean) {
+data class Profile(val quick:Boolean,val upload:Boolean,val cloud:Boolean,val libre:Boolean=false) {
     val workers=if(quick)2 else 4
-    val cap=if(quick)6_000_000 else if(upload)192_000_000 else 384_000_000
-    val warm=if(quick)32_000 else if(upload)64_000 else 256_000
+    val cap=if(libre && !upload)(if(quick)5 else 366)*MIB else if(quick)6_000_000 else if(upload)192_000_000 else 384_000_000
+    val warm=if(libre && !upload)MIB else if(quick)32_000 else if(upload)64_000 else 256_000
     val maxChunk=when {
+        libre && upload -> MIB
+        libre -> if(quick)2*MIB else 32*MIB
         quick -> if(upload)1_000_000 else (cap/workers-warm)
         !cloud -> 4_000_000
         upload -> 10_000_000
         else -> 50_000_000
     }
+    fun chunk(size:Int)=if(libre && !upload)(size/MIB).coerceIn(1,maxChunk/MIB)*MIB else size
     fun firstChunk(headersToEndNs:Long,totalNs:Long,httpMs:Double):Int {
         if(upload)return next(warm,totalNs,httpMs)
         // A small warm transfer can arrive as a single buffered read.

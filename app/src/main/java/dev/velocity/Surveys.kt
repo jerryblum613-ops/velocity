@@ -63,6 +63,7 @@ import kotlin.math.ceil
         client=probe
         try {
         probe.selectRoute()
+        if(server.startsWith(LIBRE))dns+=" · "+probe.routeLabel()
         repeat(total+1) { round->
             val t=System.nanoTime()
             if(c.manager().activeNetwork!=net)throw java.io.IOException()

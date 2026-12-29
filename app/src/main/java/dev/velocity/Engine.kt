@@ -19,7 +19,7 @@ data class Result(val down:Transfer, val up:Transfer, val idle:List<Double>, val
                   val time:Long=System.currentTimeMillis(), val transport:String=if(cell) "Cellular" else "Wi-Fi",val gaming:Boolean=false,val probeLog:List<Double?>?=null,val signal:Int?=null,val lowData:Boolean=false,
                   val idleLog:List<Double?>?=null, val idleEdge:String?=null,
                   val route:RouteChoice?=null,val router:RouterSample?=null,
-                  val timings:ProbeSeries?=null,val tcpSetup:List<Double>?=null) {
+                  val timings:ProbeSeries?=null,val tcpSetup:List<Double>?=null,val stations:StationReport?=null) {
     val ping get() = median(idle)!!
     val jitter get() = median(changes(idleLog?:idle)) ?: error("Missing idle timing pairs")
 }
@@ -40,7 +40,7 @@ fun endpoint(input:String):String {
 }
 
 // One engine per run. Separate HTTP/1.1 sockets keep probes independent of bulk transfers.
-class Engine(private val server:String, private val low:Boolean, private val connected:()->Boolean,
+class Engine(private var server:String, private val low:Boolean, private val connected:()->Boolean,
              private val gaming:Boolean=false, private val emit:(Live)->Unit) {
     private class Timing:EventListener() {
         var sent=0L
@@ -64,7 +64,7 @@ class Engine(private val server:String, private val low:Boolean, private val con
     @Volatile private var pinned:java.net.InetAddress?=null
     private fun useAddress(address:()->java.net.InetAddress?)=object:Dns{
         override fun lookup(hostname:String):List<java.net.InetAddress> {
-            if(hostname==server.toHttpUrl().host)address()?.let{return listOf(it)}
+            address()?.let{if(hostname==server.toHttpUrl().host)return listOf(it)}
             return Dns.SYSTEM.lookup(hostname)
         }
     }
@@ -86,7 +86,10 @@ class Engine(private val server:String, private val low:Boolean, private val con
     private val edges=java.util.concurrent.ConcurrentSkipListSet<String>()
     private val edgePattern=Regex("[A-Z]{3}")
     private val reconnects=java.util.concurrent.atomic.AtomicInteger()
-    private val cloud=server==EDGE
+    private val cloud get()=server==EDGE
+    private var stations:StationReport?=null
+    private val libre get()=stations?.name!=null
+    fun routeLabel()=stations?.name?:(if(cloud)"Cloudflare" else server)
     fun stop() {
         stopped=true
         // stop() also runs from Compose and lifecycle callbacks. Conscrypt can
@@ -114,11 +117,11 @@ class Engine(private val server:String, private val low:Boolean, private val con
             }
         }
     }
-    private fun exchange(client:OkHttpClient,size:Int,block:ByteArray?=null,count:AtomicLong?=null):Timing {
+    private fun exchange(client:OkHttpClient,size:Int,block:ByteArray?=null,count:AtomicLong?=null,target:String=server,php:Boolean=libre):Timing {
         if(stopped)throw CancellationException()
-        val path=if(block==null) "__down?bytes=$size" else "__up?size=$size"
+        val path=if(php)librePath(size,block!=null) else if(block==null) "__down?bytes=$size" else "__up?size=$size"
         val timing=Timing()
-        val request=Request.Builder().url("$server/$path&r=${System.nanoTime()}")
+        val request=Request.Builder().url("$target/$path&r=${System.nanoTime()}")
             .tag(Timing::class.java,timing)
             .header("Cache-Control","no-store, no-cache").header("Accept-Encoding","identity")
         if(block!=null)request.post(Payload(size,block))
@@ -133,13 +136,13 @@ class Engine(private val server:String, private val low:Boolean, private val con
                 !(response.header("Content-Encoding")?:"identity").equals("identity",true))
                 throw IOException("Unexpected test response ${response.code}")
             if(response.header("RateLimit")!=null || response.header("X-RateLimit-Limit")!=null)limited=true
-            if(cloud)response.header("CF-Ray")?.substringAfterLast('-')?.takeIf{edgePattern.matches(it)}?.let{timing.edge=it;edges.add(it)}
+            if(!php && cloud)response.header("CF-Ray")?.substringAfterLast('-')?.takeIf{edgePattern.matches(it)}?.let{timing.edge=it;edges.add(it)}
             if(count!=null && timing.opened)reconnects.incrementAndGet()
-            if(cloud && size==0)timing.serverMs=processingMs(response.headers.values("Server-Timing"),(timing.headers-timing.sent)/1e6)
+            if(!php && cloud && size==0)timing.serverMs=processingMs(response.headers.values("Server-Timing"),(timing.headers-timing.sent)/1e6)
             val source=response.body!!.source()
             if(block!=null){
                 // Drain the small acknowledgement for reuse. Never count unconfirmed writes.
-                if(source.request(65537))throw IOException("Oversized acknowledgement")
+                if(source.request(if(php)1L else 65537L))throw IOException("Oversized acknowledgement")
                 source.skip(source.buffer.size)
                 count?.addAndGet(size.toLong())
                 total.addAndGet(size.toLong())
@@ -160,10 +163,43 @@ class Engine(private val server:String, private val low:Boolean, private val con
         }
         return timing
     }
+    internal suspend fun selectStations(options:List<Station>,listed:List<Station>)=coroutineScope {
+        val trials=options.map { station->async(Dispatchers.IO){
+            val test=lane().newBuilder().callTimeout(1800,TimeUnit.MILLISECONDS).build()
+            try {
+                checkLink()
+                if(station.community && listed.none{it.base==station.base})
+                    return@async RouteTrial(station.name,null,null)
+                fun ping()=exchange(test,0,target=station.base,php=true)
+                ping()
+                val samples=List(3){
+                    delay(60)
+                    checkLink()
+                    val t=ping()
+                    if(t.opened || t.headers<=t.sent)throw IOException("No warm timing")
+                    t.reading.httpMs
+                }
+                RouteTrial(station.name,median(samples),null)
+            }catch(e:IOException){
+                checkLink()
+                RouteTrial(station.name,null,null)
+            }finally{test.connectionPool.evictAll()}
+        }}.awaitAll()
+        val winner=choose(trials)?.let{options[trials.indexOf(it)]}
+        stations=StationReport(winner?.name,trials)
+        server=winner?.base?:EDGE
+    }
     // Resolve normally through Android. TLS still uses the original host.
     // A proxy controls its own route, so do not resolve its destination locally.
     internal suspend fun selectRoute():RouteChoice?=withContext(Dispatchers.IO) {
         checkLink()
+        if(server.startsWith(LIBRE)){
+            val options=pool(server)
+            val listed=if(options.any{it.community})try{directory()}catch(_:IOException){emptyList()} else emptyList()
+            ensureActive()
+            checkLink()
+            selectStations(options,listed)
+        }
         if(!cloud || base.proxySelector.select(java.net.URI(server)).any{it.type()!=java.net.Proxy.Type.DIRECT})
             return@withContext null
         val addresses=candidates(Dns.SYSTEM.lookup(server.toHttpUrl().host))
@@ -256,12 +292,12 @@ class Engine(private val server:String, private val low:Boolean, private val con
                     stats=stats.copy(probes=values))
             }
             Result(finish(down,rounds),finish(up,rounds+down.stats!!.probes.size),quiet.filterNotNull(),total.get(),(System.nanoTime()-start)/1e9,server,network,cell,
-                gaming=gaming,probeLog=finalLog,lowData=low,idleLog=quiet,idleEdge=edge,route=route,router=router,timings=timings,tcpSetup=handshakes.toList())
+                gaming=gaming,probeLog=finalLog,lowData=low,idleLog=quiet,idleEdge=edge,route=route,router=router,timings=timings,tcpSetup=handshakes.toList(),stations=stations)
         } finally { stop() }
     }
     private suspend fun transfer(upload:Boolean,ping:Double,down:Double?,idle:List<Double>):Transfer=coroutineScope {
         checkLink()
-        val profile=Profile(low,upload,cloud)
+        val profile=Profile(low,upload,cloud,libre)
         val count=AtomicLong()
         val trace=mutableListOf<Double>()
         val probes=mutableListOf<Double?>()
@@ -289,7 +325,7 @@ class Engine(private val server:String, private val low:Boolean, private val con
             var end=start
             while(!closing.get() && System.nanoTime()-start<profile.maxSeconds*1_000_000_000L){
                 ensureActive()
-                val n=budget.reserve(size)
+                val n=budget.reserve(profile.chunk(size))
                 if(n==0)break
                 val t=System.nanoTime()
                 active.incrementAndGet()

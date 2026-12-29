@@ -1,4 +1,4 @@
-# How Velocity 5.3 measures a connection
+# How Velocity 5.4 measures a connection
 
 ## Audit findings
 
@@ -9,9 +9,19 @@ The reported 352.3/152.4 versus 488/250 Mbps are two different end-to-end experi
 * The old idle jitter was the mean of seven absolute changes on Speed. A single interior 550 ms excursion can add about 157 ms to that mean. This is a sensitivity example. The user's aggregate reading cannot identify the actual sequence. A value of 80 ms or more imposed a 39-point ceiling regardless of throughput. That rule is removed.
 * Loaded medians used very few probes on fast links. A 45.6 ms loaded median below 47.2 ms idle is possible with sampling noise. A short test can miss queue buildup entirely. No offset, multiplier, speed floor or correction toward a competitor is applied.
 
+## Regional testing in 5.4
+
+In Settings → Test server → LibreSpeed, browse the [community directory](https://librespeed.org/backend-servers/servers.php) or add your own HTTPS backend folder. Select one to three servers that allow your use, then tap Use. Start with Quick. Selection is opt-in because operators receive your IP. This independent implementation uses the standard [LibreSpeed PHP protocol](https://github.com/librespeed/speedtest/tree/master/backend), without result submission, IP lookup, or background speed tests. A public listing does not grant permission to conduct automated or commercial load tests. Operator policies apply. City and sponsor labels come from the listing, not geolocation.
+
+Speed, Gaming and Stability recheck directory membership for community hosts. Removed or unlisted entries are skipped. Each eligible host gets an independent TLS connection, a discarded GET to empty.php and three warm checks on the same connection. Lowest median HTTP response time wins. Failed requests, redirects, busy responses, unexpected bodies and reconnects disqualify a candidate. Cloudflare takes over only if no candidate qualifies, including when the directory fails and no private backend qualifies. The report lists this fallback and the trials. Once measurement starts, a failure stops the test without repeating bulk traffic or combining servers. If a candidate passes timing but fails a transfer, remove it and try another. A short route can still be capacity-limited.
+
+Downloads request whole 1 MiB chunks from garbage.php via ckSize. Each lane warms with one chunk. The Quick download ceiling is 5 MiB and Full is 366 MiB including warm-up, rounded down within the decimal budgets below. POST requests to empty.php are capped at 1 MiB per request for compatibility. As with Cloudflare, a successful HTTP response acknowledges a request but cannot certify how the remote server handled every byte. GET probes to empty.php during transfers use a separate socket. LibreSpeed timings include server work. Compare HTTP to HTTP and inspect TCP setup separately. Do not subtract guessed processing times.
+
+For reproducible checks run the LibreTest JVM suite. It uses local HTTP fixtures only. For private deployment install the official PHP backend behind HTTPS with compression and caching disabled, persistent connections, uploads of at least 1 MiB, and operator access controls. Compare two private backends, then make one unavailable, check Test route, and repeat with both unavailable to verify the fallback. Only test networks you control or have permission to measure.
+
 ## Protocol and budgets
 
-The default is the [Cloudflare HTTP speed test service](https://github.com/cloudflare/speedtest#api-reference) using GET /__down?bytes=N and POST /__up with N payload bytes. Requests are user initiated. The service routes to an anycast edge. It need not be geographically closest. When present, the suffix of CF-Ray identifies an edge code. It does not locate a user or prove the full route. Settings also supports a single operator-authorized HTTPS origin. After entering one, optionally compare its warm median with Cloudflare's (one discarded and five measured zero-byte requests each). Both endpoints receive your IP when you request this comparison. Choose the route appropriate to the service of interest. Velocity never silently switches servers to get a bigger result.
+The default is the [Cloudflare HTTP speed test service](https://github.com/cloudflare/speedtest#api-reference) using GET /__down?bytes=N and POST /__up with N payload bytes. Requests are user initiated. The service routes to an anycast edge. It need not be geographically closest. When present, the suffix of CF-Ray identifies an edge code. It does not locate a user or prove the full route. Settings also supports a single operator-authorized HTTPS origin. After entering one, optionally compare its warm median with Cloudflare's (one discarded and five measured zero-byte requests each). Both endpoints receive your IP when you request this comparison. Choose the route appropriate to the service of interest. Custom stays on the configured origin.
 
 | Profile | Workers | Down / up maximum | Warm-up per lane per phase | Scheduling time per phase |
 |---|---:|---:|---:|---:|
